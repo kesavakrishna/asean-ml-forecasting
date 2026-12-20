@@ -16,6 +16,9 @@ Run:  venv_gpu/Scripts/python llm_harness/inside.py reproduce     # stage 0: doe
       venv_gpu/Scripts/python llm_harness/inside.py lora          # 11b stage 3: its answers on the build sample
       venv_gpu/Scripts/python llm_harness/inside.py lora score    # 11b stage 3: the same on 2019, once
       venv_gpu/Scripts/python llm_harness/inside.py heads         # 11b stage 4: which attention heads push the answer up or down
+      venv_gpu/Scripts/python llm_harness/inside.py inputs        # 11b stage 4: what feeds each late layer's output weights
+      venv_gpu/Scripts/python llm_harness/inside.py edit 1        # 11b stage 4: attempt 1's answers on the build sample
+      venv_gpu/Scripts/python llm_harness/inside.py edit 6 random # 11b stage 4: its random control (add "score" for 2019)
 """
 import json
 import re
@@ -458,6 +461,20 @@ def build_groups(questions, per_group=30, seed=0):
     return pd.concat([g.sample(min(per_group, len(g)), random_state=seed) for _, g in left.groupby(["rule", "move_1"])])
 
 
+def output_weights(layers):
+    """The original output weights of these layers' attention, {layer: 2560 x 2048}. 8-bit hides its own behind a scale."""
+    from safetensors import safe_open
+    from transformers.utils import cached_file
+
+    index = json.loads(Path(cached_file(MODEL, "model.safetensors.index.json")).read_text(encoding="utf-8"))["weight_map"]
+    weights = {}
+    for i in layers:
+        name = next(n for n in index if re.search(rf"language_model\.(model\.)?layers\.{i}\.self_attn\.o_proj\.weight$", n))
+        with safe_open(cached_file(MODEL, index[name]), "pt") as f:
+            weights[i] = f.get_tensor(name).float().cuda()
+    return weights
+
+
 @torch.no_grad()
 def head_votes():
     """How far each attention head and MLP pushes the answer towards "up" at the answer position.
@@ -465,23 +482,13 @@ def head_votes():
     The final activation is the sum of what every layer added, so the up-minus-down gap splits exactly into one
     vote per head, per MLP, and one for the embedding. The check at the end compares that sum with the real gap.
     """
-    from safetensors import safe_open
-    from transformers.utils import cached_file
-
     rows = build_groups(questions_with_labels())
     model, tokenizer = load_gemma(bits=8)
     language = model.model.language_model
     up, down = (tokenizer.encode(word, add_special_tokens=False)[0] for word in ("up", "down"))
     heads = model.config.text_config.num_attention_heads
 
-    # The original output weights of every attention layer: 8-bit hides its own behind a scale.
-    index = json.loads(Path(cached_file(MODEL, "model.safetensors.index.json")).read_text())["weight_map"]
-    out_weights = []
-    for i in range(len(language.layers)):
-        name = next(n for n in index if n.endswith(f"language_model.layers.{i}.self_attn.o_proj.weight") or
-                    n.endswith(f"language_model.model.layers.{i}.self_attn.o_proj.weight"))
-        with safe_open(cached_file(MODEL, index[name]), "pt") as f:
-            out_weights.append(f.get_tensor(name).float().cuda())
+    out_weights = output_weights(range(len(language.layers)))
 
     seen = {}  # what each layer held at the last position, filled by the hooks
     for i, layer in enumerate(language.layers):
@@ -515,6 +522,149 @@ def head_votes():
           f"{(table['gap'] - table['votes added up']).abs().max():.2f}")
 
 
+READ_LAYERS = range(20, 34)
+
+
+@torch.no_grad()
+def read_inputs():
+    """What goes into the output weights of each late attention layer and MLP at the answer position.
+
+    On the same 600 build questions as the fine-tune. Also saves, for each of these places, how far the up-minus-down
+    gap moves per unit written there along "up minus down" (the write direction), counting only the direct path.
+    """
+    rows = lora_questions()
+    model, tokenizer = load_gemma(bits=8)
+    language = model.model.language_model
+    up, down = (tokenizer.encode(word, add_special_tokens=False)[0] for word in ("up", "down"))
+    write = (model.lm_head.weight[up] - model.lm_head.weight[down]).float()
+    places = {f"attention {i}": (language.layers[i].self_attn.o_proj, language.layers[i].post_attention_layernorm) for i in READ_LAYERS}
+    places.update({f"mlp {i}": (language.layers[i].mlp.down_proj, language.layers[i].post_feedforward_layernorm) for i in READ_LAYERS})
+    seen = {}
+    for name, (module, _) in places.items():
+        module.register_forward_hook(lambda m, x, out, name=name: seen.update({name: (x[0][0, -1].float(), out[0, -1].float())}))
+    language.norm.register_forward_hook(lambda m, x, out: seen.update({"final": x[0][0, -1].float()}))
+
+    def scale(norm, x):
+        return (1 + norm.weight.float()) / (x.pow(2).mean() + norm.eps).sqrt()
+
+    inputs, pushes, gaps = {name: [] for name in places}, {name: [] for name in places}, []
+    for i, (_, row) in enumerate(rows.iterrows()):
+        gaps.append(next_word(model, tokenizer, row)[1])
+        direction = write * scale(language.norm, seen["final"])
+        for name, (_, norm) in places.items():
+            x, out = seen[name]
+            inputs[name].append(x.half().cpu().numpy())
+            pushes[name].append((write * scale(norm, out) @ direction).item())
+        if (i + 1) % 100 == 0:
+            print(f"{i + 1} of {len(rows)} questions")
+    rows.drop(columns=["messages", "reply"]).assign(gap=gaps).to_csv(OUT / "stage4_inputs.csv", index=False)
+    np.savez(OUT / "stage4_inputs.npz", **{name: np.stack(v) for name, v in inputs.items()},
+             **{f"push {name}": np.array(v) for name, v in pushes.items()})
+    print(f"saved -> {OUT / 'stage4_inputs.npz'}")
+
+
+# Each attempt's edit. The reasons are in weight_edits.md.
+HEAD_EDITS = {  # {(layer, head): the number its output weights are multiplied by}
+    1: {(23, 2): 3, (23, 3): -1, (26, 0): -1, (31, 2): 3, (31, 3): -1},
+    2: {(27, 6): 9.5, (29, 0): -5.5, (31, 2): 3.5, (33, 3): 5.5, (33, 7): -2},
+    3: {(23, 2): 8.5, (25, 0): -8, (27, 6): 9, (29, 0): -3, (33, 7): -4.5},
+}
+CALCULATED_EDITS = {  # (the place, how many of its inputs to change, how much stronger than the fit, leave right answers alone?)
+    4: ("mlp 31", 1000, 1, False),
+    5: ("mlp 31", 1000, 2, False),
+    6: ("mlp 31", 1000, 3, True),
+}
+HEAD_SIZE = 256
+WEIGHT_LIMIT = 0.001 * 3_879_895_040  # 0.1% of the language model's weights
+
+
+def head_changes(edit):
+    """What a head edit adds to each attention layer's output weights: zero everywhere except the edited heads."""
+    weights = output_weights({layer for layer, _ in edit})
+    changes = {f"attention {layer}": torch.zeros_like(w) for layer, w in weights.items()}
+    for (layer, head), times in edit.items():
+        columns = slice(head * HEAD_SIZE, (head + 1) * HEAD_SIZE)
+        changes[f"attention {layer}"][:, columns] = (times - 1) * weights[layer][:, columns]
+    return changes
+
+
+def ridge(X, y, weights, strength=0.01):
+    """Least squares with a penalty on big numbers, solved with a formula (no gradient steps)."""
+    A = X * np.sqrt(weights)[:, None]
+    K = A @ A.T
+    return A.T @ np.linalg.solve(K + strength * np.trace(K) / len(K) * np.eye(len(K)), y * np.sqrt(weights))
+
+
+def calculated_read(place, n_inputs, leave_right, goal=6):
+    """One number per input of this place, so that inputs x numbers moves the gap to +goal when its rule says "up", -goal for "down".
+
+    With leave_right, answers already at least goal on the right side should not move at all.
+
+    Fitted on the 600 questions of read_inputs. Keeps only the n_inputs that matter most.
+    """
+    table, saved = pd.read_csv(OUT / "stage4_inputs.csv"), np.load(OUT / "stage4_inputs.npz")
+    X = saved[place].astype(np.float64) * saved[f"push {place}"][:, None]
+    sign = np.where(table["rule_answer"] == "up", 1, -1)
+    needed = sign * goal - table["gap"].to_numpy()
+    if leave_right:
+        needed = sign * np.maximum(goal - sign * table["gap"].to_numpy(), 0)
+    group = table["rule"].str.split().str[0] + table["move_1"]
+    balance = (1 / group.map(group.value_counts())).to_numpy()  # follow/reverse after an up/down day count equally
+    balance = balance / balance.mean()
+    first = ridge(X, needed, balance)
+    keep = np.argsort(-np.abs(first) * X.std(0))[:n_inputs]
+    read = np.zeros(X.shape[1])
+    read[keep] = ridge(X[:, keep], needed, balance)
+    return read
+
+
+def calculated_changes(model, tokenizer, place, n_inputs, times, leave_right):
+    """Read the rule's answer from this place's inputs and write it along "up minus down"."""
+    up, down = (tokenizer.encode(word, add_special_tokens=False)[0] for word in ("up", "down"))
+    write = (model.lm_head.weight[up] - model.lm_head.weight[down]).detach().float()
+    read = torch.tensor(calculated_read(place, n_inputs, leave_right), dtype=torch.float32, device=model.device)
+    return {place: times * torch.outer(write, read)}
+
+
+def apply_changes(model, changes):
+    """Add the changes next to the 8-bit weights, which stay as they are. They act at every position."""
+    size = sum(int((c != 0).sum()) for c in changes.values())
+    assert size <= WEIGHT_LIMIT, f"{size:,} weights changed, over the limit"
+    print(f"{size:,} weights changed")
+    for place, change in changes.items():
+        kind, layer = place.split()
+        layer = model.model.language_model.layers[int(layer)]
+        module = layer.self_attn.o_proj if kind == "attention" else layer.mlp.down_proj
+        change = change.to(torch.bfloat16)
+        module.register_forward_hook(
+            lambda module, x, out, change=change: out + torch.nn.functional.linear(x[0].to(change.dtype), change).to(out.dtype))
+
+
+def shuffled(changes, seed=0):
+    """The control: the same changed numbers, moved to random places in the same weights."""
+    generator = torch.Generator(device="cuda").manual_seed(seed)
+    out = {}
+    for place, change in changes.items():
+        flat = change.flatten()
+        values = flat[flat != 0]
+        places = torch.randperm(flat.numel(), generator=generator, device=flat.device)[:values.numel()]
+        out[place] = torch.zeros_like(flat).index_put_((places,), values).view_as(change)
+    return out
+
+
+def try_edit(attempt, which="build", control=False):
+    """One attempt's answers on the build sample ("build") or on 2019 ("score"), or those of its random control."""
+    model, tokenizer = load_gemma(bits=8)
+    changes = head_changes(HEAD_EDITS[attempt]) if attempt in HEAD_EDITS else calculated_changes(model, tokenizer, *CALCULATED_EDITS[attempt])
+    if control:
+        changes = shuffled(changes)
+    apply_changes(model, changes)
+    questions = questions_with_labels()
+    rows = build_sample(questions) if which == "build" else questions[questions["half"] == "score"]
+    name = f"edit {attempt}" + (" random" if control else "")
+    save_answers(OUT / f"stage4_{which}_{attempt}{'_random' if control else ''}.csv", rows, model, tokenizer, {name: None})
+
+
 if __name__ == "__main__":
     if "reproduce" in sys.argv:
         reproduce(bits=8 if "8" in sys.argv else 4)
@@ -532,6 +682,10 @@ if __name__ == "__main__":
         train_lora()
     elif "lora" in sys.argv:
         lora_answers("score" if "score" in sys.argv else "build")
+    elif "inputs" in sys.argv:
+        read_inputs()
+    elif "edit" in sys.argv:
+        try_edit(int(sys.argv[2]), "score" if "score" in sys.argv else "build", "random" in sys.argv)
     elif "heads" in sys.argv:
         head_votes()
     else:
