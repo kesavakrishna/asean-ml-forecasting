@@ -73,4 +73,26 @@ python -m llm_harness.run_with_indicators         # test 5: three runs, about 2 
 
 Replies are saved in `results/llm/`, which is not in git. A stopped run carries on where it left off.
 
+### Setting up again
+
+Two large things this project needs are not in git. Checked on 2026-12-11: both can still be downloaded.
+
+**`venv_gpu/`** (3.5 GB) is only for step 11 (`inside.py`, `inside.ipynb`), which needs GPU PyTorch. Everything else uses `venv/`. To rebuild it with the same versions (Python 3.13), from the project folder:
+
+```
+python -m venv venv_gpu
+venv_gpu\Scripts\python -m pip install --no-deps -r llm_harness/requirements_inside.lock.txt
+```
+
+`inside.py` also downloads `google/gemma-3-4b-it` from Hugging Face the first time it runs. You may need to accept Gemma's licence there and log in first.
+
+**The model files** (6.1 GB) were kept in `C:\code\llm_tools\models`. Check a new download with `certutil -hashfile <file> SHA256`, because a different file can give different results:
+
+| File | Hugging Face repo | SHA-256 |
+|---|---|---|
+| `gemma-3-4b-it-Q4_K_M.gguf` | `ggml-org/gemma-3-4b-it-GGUF` | `882e8d2db44dc554fb0ea5077cb7e4bc49e7342a1f0da57901c0802ea21a0863` |
+| `llama-2-7b-chat.Q4_K_M.gguf` | `TheBloke/Llama-2-7B-Chat-GGUF` | `08a5566d61d7cb6b420c3e4387a39e0078e1f2fe5f055f3a03887385304d4bfa` |
+
+The llama.cpp on this computer is build 12329 (commit `0d69255c5`, Windows CUDA), in `C:\code\llm_tools\llama.cpp`.
+
 **What leaves your computer:** nothing, for a local model. For a NIM model, each question sends 20 days of index prices to NVIDIA.
