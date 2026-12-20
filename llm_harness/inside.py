@@ -12,6 +12,10 @@ Run:  venv_gpu/Scripts/python llm_harness/inside.py reproduce     # stage 0: doe
       venv_gpu/Scripts/python llm_harness/inside.py steer         # 11b stage 2: every steering strength, on the build sample
       venv_gpu/Scripts/python llm_harness/inside.py choose        # 11b stage 2: pick each vector's strength
       venv_gpu/Scripts/python llm_harness/inside.py steer score   # 11b stage 2: the same on 2019, once
+      venv_gpu/Scripts/python llm_harness/inside.py lora train    # 11b stage 3: the small fine-tune
+      venv_gpu/Scripts/python llm_harness/inside.py lora          # 11b stage 3: its answers on the build sample
+      venv_gpu/Scripts/python llm_harness/inside.py lora score    # 11b stage 3: the same on 2019, once
+      venv_gpu/Scripts/python llm_harness/inside.py heads         # 11b stage 4: which attention heads push the answer up or down
 """
 import json
 import re
@@ -270,6 +274,7 @@ def t3_check(layers=(15, 20, 25, 30)):
 STEER_LAYER = 17  # hidden_states[17], the output of decoder layer 16: where T1 first reaches 90%
 STRENGTHS = [-4, -2, -1, -0.5, 0.5, 1, 2, 4]  # times the vector's own length
 NONE_RUNS = ["planted_none", "real_none"]
+KEY_COLUMNS = ["run", "market", "day"]
 
 
 def questions_with_labels():
@@ -331,10 +336,7 @@ def steered_answers(model, tokenizer, row, conditions):
 
 
 def steer(which):
-    """Every vector at every strength on the build sample ("build"), or the chosen ones on 2019 ("score").
-
-    Saves after every question, so a stopped run carries on where it left off.
-    """
+    """Every vector at every strength on the build sample ("build"), or the chosen ones on 2019 ("score")."""
     questions = questions_with_labels()
     vectors = steering_vectors()
     if which == "build":
@@ -343,17 +345,21 @@ def steer(which):
         if not (OUT / "stage2_choices.csv").exists():
             raise SystemExit("choose the strengths on the build sample first: inside.py choose")
         rows, wanted = questions[questions["half"] == "score"], list(pd.read_csv(OUT / "stage2_choices.csv")["condition"])
-    path = OUT / f"stage2_{which}.csv"
-    done = set()
-    if path.exists():
-        saved = pd.read_csv(path)
-        done = set(zip(saved["run"], saved["market"], saved["day"]))
-    rows = rows[[(r, m, str(d.date())) not in done for r, m, d in zip(rows["run"], rows["market"], rows["day"])]]
     model, tokenizer = load_gemma(bits=8)
     conditions = {"unchanged": None}
     for condition in wanted:
         name, strength = condition.split()
         conditions[condition] = float(strength) * torch.tensor(vectors[name], dtype=torch.bfloat16, device=model.device)
+    save_answers(OUT / f"stage2_{which}.csv", rows, model, tokenizer, conditions)
+
+
+def save_answers(path, rows, model, tokenizer, conditions):
+    """Answer every question under every condition. Saves after each question, so a stopped run carries on where it left off."""
+    done = set()
+    if path.exists():
+        saved = pd.read_csv(path)
+        done = set(zip(saved["run"], saved["market"], saved["day"]))
+    rows = rows[[(r, m, str(d.date())) not in done for r, m, d in zip(rows["run"], rows["market"], rows["day"])]]
     start = time.time()
     for i, (_, row) in enumerate(rows.iterrows()):
         out = [{**row.drop(["messages", "reply"]).to_dict(), "condition": name, **result}
@@ -381,6 +387,134 @@ def choose_strengths():
     print(pd.DataFrame(choices).to_string(index=False))
 
 
+# ---------- step 11b, stage 3: a small fine-tune (LoRA) ----------
+
+LORA = OUT / "lora"
+
+
+def lora_questions(per_run=200, seed=0):
+    """600 build questions to train on, in a shuffled order. None are in the build sample, so that can check the result."""
+    questions = questions_with_labels()
+    left = questions[(questions["half"] == "build") & questions["rule_answer"].notna()].drop(build_sample(questions).index, errors="ignore")
+    return pd.concat([g.sample(per_run, random_state=seed) for _, g in left.groupby("run")]).sample(frac=1, random_state=seed)
+
+
+def train_lora(every=4):
+    """Teach 8-bit Gemma to give its named rule's answer. The loss is on the answer word only; weights move every 4 questions."""
+    from peft import LoraConfig, get_peft_model
+
+    rows = lora_questions()
+    model, tokenizer = load_gemma(bits=8)
+    torch.manual_seed(0)
+    model = get_peft_model(model, LoraConfig(r=8, lora_alpha=16, lora_dropout=0.0,
+                                             target_modules=r".*language_model.*\.(q_proj|v_proj)"))  # not the image part
+    # Slower, but fits in 8 GB. It must be the reentrant kind: bitsandbytes' 8-bit layers hold on to memory in the other.
+    model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": True})
+    model.enable_input_require_grads()  # the reentrant kind needs this
+    model.config.use_cache = False
+    model.train()
+    weights = [w for w in model.parameters() if w.requires_grad]
+    print(f"training {sum(w.numel() for w in weights):,} weights on {len(rows)} questions")
+    optimizer = torch.optim.AdamW(weights, lr=2e-4, weight_decay=0.0)
+    losses, start = [], time.time()
+    for i, (_, row) in enumerate(rows.iterrows()):
+        ids = tokenizer(up_to_answer(tokenizer, row), return_tensors="pt", add_special_tokens=False).input_ids.to(model.device)
+        target = torch.tensor(tokenizer.encode(row["rule_answer"], add_special_tokens=False)[:1], device=model.device)
+        logits = model(input_ids=ids, logits_to_keep=1).logits[:, -1].float()
+        loss = torch.nn.functional.cross_entropy(logits, target)
+        (loss / every).backward()
+        losses.append(loss.item())
+        if (i + 1) % every == 0:
+            torch.nn.utils.clip_grad_norm_(weights, 1.0)
+            optimizer.step()
+            optimizer.zero_grad()
+        if (i + 1) % 20 == 0:
+            print(f"{i + 1} of {len(rows)}, loss {np.mean(losses[-20:]):.2f}, {(time.time() - start) / 60:.1f} min, "
+                  f"{torch.cuda.max_memory_allocated() / 1e9:.1f} GB")
+    model.save_pretrained(LORA)
+    pd.DataFrame({"loss": losses}).to_csv(LORA / "losses.csv", index=False)
+    print(f"saved -> {LORA}")
+
+
+def lora_answers(which):
+    """The fine-tuned model's answers on the build sample ("build") or on 2019 ("score")."""
+    from peft import PeftModel
+
+    questions = questions_with_labels()
+    rows = build_sample(questions) if which == "build" else questions[questions["half"] == "score"]
+    model, tokenizer = load_gemma(bits=8)
+    model = PeftModel.from_pretrained(model, LORA).get_base_model()  # Gemma with the trained parts in place
+    model.eval()
+    save_answers(OUT / f"stage3_{which}.csv", rows, model, tokenizer, {"LoRA": None})
+
+
+# ---------- step 11b, stage 4: which attention heads push the answer up or down ----------
+
+def build_groups(questions, per_group=30, seed=0):
+    """Planted tester build questions naming a 1-day rule, not in the build sample: the same number for each rule and move."""
+    sample = build_sample(questions)
+    left = questions[(questions["half"] == "build") & (questions["run"] == "planted_tester")].drop(sample.index, errors="ignore")
+    left = left[left["rule"].isin(["follow the 1-day move", "reverse the 1-day move"])]
+    return pd.concat([g.sample(min(per_group, len(g)), random_state=seed) for _, g in left.groupby(["rule", "move_1"])])
+
+
+@torch.no_grad()
+def head_votes():
+    """How far each attention head and MLP pushes the answer towards "up" at the answer position.
+
+    The final activation is the sum of what every layer added, so the up-minus-down gap splits exactly into one
+    vote per head, per MLP, and one for the embedding. The check at the end compares that sum with the real gap.
+    """
+    from safetensors import safe_open
+    from transformers.utils import cached_file
+
+    rows = build_groups(questions_with_labels())
+    model, tokenizer = load_gemma(bits=8)
+    language = model.model.language_model
+    up, down = (tokenizer.encode(word, add_special_tokens=False)[0] for word in ("up", "down"))
+    heads = model.config.text_config.num_attention_heads
+
+    # The original output weights of every attention layer: 8-bit hides its own behind a scale.
+    index = json.loads(Path(cached_file(MODEL, "model.safetensors.index.json")).read_text())["weight_map"]
+    out_weights = []
+    for i in range(len(language.layers)):
+        name = next(n for n in index if n.endswith(f"language_model.layers.{i}.self_attn.o_proj.weight") or
+                    n.endswith(f"language_model.model.layers.{i}.self_attn.o_proj.weight"))
+        with safe_open(cached_file(MODEL, index[name]), "pt") as f:
+            out_weights.append(f.get_tensor(name).float().cuda())
+
+    seen = {}  # what each layer held at the last position, filled by the hooks
+    for i, layer in enumerate(language.layers):
+        layer.self_attn.o_proj.register_forward_hook(lambda m, x, out, i=i: seen.update({("in", i): x[0][0, -1].float(), ("out", i): out[0, -1].float()}))
+        layer.post_feedforward_layernorm.register_forward_hook(lambda m, x, out, i=i: seen.update({("mlp", i): out[0, -1].float()}))
+    language.embed_tokens.register_forward_hook(lambda m, x, out: seen.update({"words": out[0, -1].float()}))
+    language.norm.register_forward_hook(lambda m, x, out: seen.update({"final": x[0][0, -1].float()}))
+
+    def scale(norm, x):  # what an RMS norm multiplies each number by, for this x
+        return (1 + norm.weight.float()) / (x.pow(2).mean() + norm.eps).sqrt()
+
+    up_minus_down = (model.lm_head.weight[up] - model.lm_head.weight[down]).float()
+    votes = []
+    for n, (_, row) in enumerate(rows.iterrows()):
+        ids = tokenizer(up_to_answer(tokenizer, row), return_tensors="pt", add_special_tokens=False).input_ids.to(model.device)
+        logits = model(input_ids=ids, logits_to_keep=1).logits[0, -1].float()
+        direction = up_minus_down * scale(language.norm, seen["final"])
+        vote = {"embedding": (seen["words"] @ direction).item()}
+        for i, layer in enumerate(language.layers):
+            z = seen["in", i].view(heads, -1)                                  # one row per head
+            parts = torch.einsum("ohd,hd->ho", out_weights[i].view(-1, heads, z.shape[1]), z)
+            parts = parts * scale(layer.post_attention_layernorm, seen["out", i])
+            for h, v in enumerate((parts @ direction).tolist()):
+                vote[f"L{i}H{h}"] = v
+            vote[f"L{i}MLP"] = (seen["mlp", i] @ direction).item()
+        votes.append({**row[KEY_COLUMNS + ["rule", "move_1", "rule_answer"]].to_dict(), "gap": (logits[up] - logits[down]).item(),
+                      "votes added up": sum(vote.values()), **vote})
+    table = pd.DataFrame(votes)
+    table.to_csv(OUT / "stage4_head_votes.csv", index=False)
+    print(f"{len(table)} questions; biggest difference between the votes' sum and the gap: "
+          f"{(table['gap'] - table['votes added up']).abs().max():.2f}")
+
+
 if __name__ == "__main__":
     if "reproduce" in sys.argv:
         reproduce(bits=8 if "8" in sys.argv else 4)
@@ -394,5 +528,11 @@ if __name__ == "__main__":
         steer("score" if "score" in sys.argv else "build")
     elif "choose" in sys.argv:
         choose_strengths()
+    elif "lora" in sys.argv and "train" in sys.argv:
+        train_lora()
+    elif "lora" in sys.argv:
+        lora_answers("score" if "score" in sys.argv else "build")
+    elif "heads" in sys.argv:
+        head_votes()
     else:
         print(__doc__)

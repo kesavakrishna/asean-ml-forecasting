@@ -46,6 +46,8 @@ A LoRA adapter (rank 8, on the attention's query and value weights, learning rat
 
 **Expected:** agreement at least 80% in planted tester, 2019.
 
+**Details fixed before training (20 Dec 2026):** the 600 training questions leave out the build sample, so the build sample can check the result on questions it wasn't trained on. Questions whose rule is "none of these" are left out too. One question at a time, weights updated every 4 (150 updates), LoRA alpha 16, no dropout, AdamW, gradients clipped at 1. One training run, no settings tried.
+
 ## Stage 4: weight-space programming
 
 Claude, working through code, inspects the 8-bit model's weights and activations on build months and proposes direct edits.
