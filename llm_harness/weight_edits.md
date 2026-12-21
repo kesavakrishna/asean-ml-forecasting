@@ -146,3 +146,21 @@ Planted tester, by kind of question: "follow" after a down day 100%, after an up
 **Attempt 6 is the edit scored on 2019.** 6 of the 10 attempts were used. More attempts might gain a few points on the build sample, but at 94% the risk of fitting the build sample by chance grows with each one.
 
 **The control:** the same 2,558,000 numbers, shuffled to random places in the same weights (layer 31's MLP output). It is scored on 2019 next to attempt 6. It is also run on the build sample, only as a check: nothing is chosen with it.
+
+## 2019 result (20 Dec 2026)
+
+Scored once on 2019's 1,296 questions (`weight_edits.ipynb`). Planted tester, 432 questions, agreement with its rule:
+
+| | Unchanged | S2 at −4 | LoRA | **Attempt 6** | Random edit |
+|---|---|---|---|---|---|
+| **Agrees** | 32.2% | 59.5% | 99.8% | **96.3%** | 32.6% |
+| Says "up" | 22% | 63% | 52% | 55% | 22% |
+| Still answers | 100% | 100% | 100% | 100% | 100% |
+
+- **It works:** +36.8 points over S2 (McNemar p = 4×10⁻³⁹, at most 2×10⁻³⁸ after Holm over 4). It also beats the fair bar (52.1%, p < 0.0001 after Holm).
+- **The control does nothing:** 32.6%, the same as the unchanged model (p = 0.50). So it is where the numbers go that matters, not how big they are.
+- **As expected:** better than S2, a little worse than the LoRA.
+- **None runs:** 90.9% agreement (LoRA 100%).
+- **No market skill, as expected:** real none accuracy 49.3%, AUC 0.501.
+
+**What it means:** a calculated change to 0.066% of one layer's weights, with no training, teaches Gemma to follow its named rule almost as well as a fine-tune on 600 examples.
