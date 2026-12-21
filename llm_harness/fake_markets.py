@@ -2,6 +2,7 @@
 
 - random: each day's move is independent of the past, so no rule can work.
 - planted: each day tends to reverse the day before, so "reverse the 1-day move" is right about 60% of the time.
+- planted2: the same kind, with new seeds (step 13a: a fresh sample).
 """
 import numpy as np
 import pandas as pd
@@ -32,5 +33,5 @@ def make(kind, seed):
 
 def markets(kind):
     """Six made-up markets of one kind, as {name: DataFrame}."""
-    first_seed = {"random": 100, "planted": 200}[kind]
-    return {name: make(kind, first_seed + number) for number, name in enumerate(NAMES)}
+    first_seed = {"random": 100, "planted": 200, "planted2": 300}[kind]
+    return {name: make(kind.removesuffix("2"), first_seed + number) for number, name in enumerate(NAMES)}

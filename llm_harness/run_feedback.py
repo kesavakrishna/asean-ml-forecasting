@@ -58,22 +58,44 @@ def days_in(month, markets):
     return chosen
 
 
-def predict(saved, markets, market, day, notebook, run, extra=None, model=MODEL, settings=None):
+def predict(saved, markets, market, day, notebook, run, extra=None, model=MODEL, settings=None, tool=False):
     """One question, with the notebook in front of the model. Returns what happened.
 
     extra: for step 10, a function that turns the table into lines added below it.
     model, settings: for step 12, another model and any request settings it needs.
+    tool: for step 13b, a tool applies its rule and it answers again (see tool_turn).
     """
     rows = days_before(markets[market], day)
     checks.check_wall(rows, day)  # before anything is sent
     table = explained.rescaled(rows)
     request = {**explained.request(model, explained.question(table, notebook, extra(table) if extra else None)), **(settings or {})}
-    answer = checks.read_reply(saved.ask(request, run=run, market=market, day=f"{day:%Y-%m-%d}")["reply"])
+    reply = saved.ask(request, run=run, market=market, day=f"{day:%Y-%m-%d}")["reply"]
+    answer = checks.read_reply(reply)
+    if answer is not None and tool:
+        answer = tool_turn(saved, request, reply, answer, rows, run, market, f"{day:%Y-%m-%d}")
     if answer is None:
         return None
-    return {"market": market, "day": f"{day:%Y-%m-%d}", "answer": answer["answer"], "p_up": explained.p_up(answer),
+    return {**{key: answer[key] for key in ("first answer", "tool said") if key in answer},"market": market, "day": f"{day:%Y-%m-%d}", "answer": answer["answer"], "p_up": explained.p_up(answer),
             "rule": answer["rule"], "up": bool(markets[market].loc[day, "ret"] > 0),
             "numbers wrong": checks.wrong_citations(answer["evidence"], table)}
+
+
+TOOL_SCHEMA = {"type": "object", "required": ["answer", "confidence"],
+               "properties": {"answer": {"enum": ["up", "down"]}, "confidence": {"type": "integer", "minimum": 50, "maximum": 100}}}
+
+
+def tool_turn(saved, request, reply, answer, rows, run, market, day):
+    """Step 13b: a tool applies the rule it named to the table, and it gives its final answer. None if unreadable."""
+    said = rules.implied_answer(rows, answer["rule"])
+    result = f'It says: "{said}".' if said else "This rule gives no answer."
+    text = (f'A tool applied your rule "{answer['rule']}" to the table. {result}\n'
+            'Give your final answer as JSON: "answer" ("up" or "down") and "confidence" (50 to 100).')
+    message = reply["choices"][0]["message"]
+    follow = {**request, "max_tokens": 50,
+              "messages": request["messages"] + [{"role": "assistant", "content": message["content"]}, {"role": "user", "content": text}],
+              "response_format": {"type": "json_schema", "json_schema": {"name": "final", "schema": TOOL_SCHEMA}}}
+    final = checks.read_reply(saved.ask(follow, run=run, market=market, day=day, step="tool")["reply"])
+    return final and {**answer, **final, "first answer": answer["answer"], "tool said": said}
 
 
 def scorecard(month, results, markets, kind):
@@ -117,8 +139,9 @@ def rewrite(saved, notebook, card, run, month, model=MODEL, settings=None):
     return " ".join(words[:MOST_WORDS]) or EMPTY_NOTEBOOK
 
 
-def run(dataset, kind, months, extra=None, suffix="", model=MODEL, url=LOCAL_URL, settings=None):
-    """One run of the loop. Its state is saved after every month. extra and suffix are for step 10; model, url and settings for step 12."""
+def run(dataset, kind, months, extra=None, suffix="", model=MODEL, url=LOCAL_URL, settings=None, tool=False):
+    """One run of the loop. Its state is saved after every month. extra and suffix are for step 10; model, url and settings
+    for step 12; tool for step 13b."""
     name = f"feedback_{dataset}_{kind}{suffix}" + ("_pilot" if months is PILOT_MONTHS else "")
     saved = Saved(name, url)
     state_path = SAVED / f"{name}_state.json"
@@ -132,7 +155,7 @@ def run(dataset, kind, months, extra=None, suffix="", model=MODEL, url=LOCAL_URL
         notebook = state["months"][-1]["notebook after"] if state["months"] and kind != "none" else EMPTY_NOTEBOOK
         jobs = days_in(month, markets)
         with ThreadPoolExecutor(max_workers=4) as pool:
-            results = [r for r in pool.map(lambda job: predict(saved, markets, *job, notebook, name, extra, model, settings), jobs) if r]
+            results = [r for r in pool.map(lambda job: predict(saved, markets, *job, notebook, name, extra, model, settings, tool), jobs) if r]
         card = scorecard(month, results, markets, kind)
         new_notebook = notebook if kind == "none" else rewrite(saved, notebook, card, name, month, model, settings)
         state["months"].append({"month": str(month), "notebook used": notebook, "results": results,

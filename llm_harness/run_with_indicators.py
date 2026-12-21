@@ -7,6 +7,8 @@ Run from the project folder, with the Gemma server running (see README.md):
     python -m llm_harness.run_with_indicators pilot   # 3 months of 2016 data, not scored
     python -m llm_harness.run_with_indicators         # the three runs
     python -m llm_harness.run_with_indicators nemotron [pilot]  # step 12: the same on Nemotron 3.5 Super, on NIM (see PLAN_12.md)
+    python -m llm_harness.run_with_indicators nemotron planted2  # step 13a: planted tester and its twin on new made-up markets
+    python -m llm_harness.run_with_indicators tool [pilot]       # step 13b: Gemma, with a tool that applies its rule (see PLAN_13.md)
 """
 import ctypes
 import math
@@ -45,8 +47,11 @@ if __name__ == "__main__":
     if os.name == "nt":
         ctypes.windll.kernel32.SetThreadExecutionState(ctypes.c_uint(0x80000001))  # no idle sleep while this runs
     model, suffix = (NEMOTRON, SUFFIX + "_nemotron") if "nemotron" in sys.argv else ({}, SUFFIX)
+    tool = "tool" in sys.argv
+    suffix += "_tool" if tool else ""
+    runs = [("planted2", "tester"), ("planted2", "none")] if "planted2" in sys.argv else RUNS
     if "pilot" in sys.argv:
-        run("real", "tester", PILOT_MONTHS, extra_lines, suffix, **model)
+        run("real", "tester", PILOT_MONTHS, extra_lines, suffix, **model, tool=tool)
     else:
-        for dataset, kind in RUNS:
-            run(dataset, kind, MONTHS, extra_lines, suffix, **model)
+        for dataset, kind in runs:
+            run(dataset, kind, MONTHS, extra_lines, suffix, **model, tool=tool)
