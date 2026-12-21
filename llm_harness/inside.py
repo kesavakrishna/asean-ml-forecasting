@@ -20,6 +20,8 @@ Run:  venv_gpu/Scripts/python llm_harness/inside.py reproduce     # stage 0: doe
       venv_gpu/Scripts/python llm_harness/inside.py edit 1        # 11b stage 4: attempt 1's answers on the build sample
       venv_gpu/Scripts/python llm_harness/inside.py edit 6 random # 11b stage 4: its random control (add "score" for 2019)
       venv_gpu/Scripts/python llm_harness/inside.py rules edit check  # 11c: it picks its rule (unchanged, edit, random, lora; drop "check" for 2019)
+      venv_gpu/Scripts/python llm_harness/inside.py evidence edit     # 13c: its choices along the saved evidence (unchanged first)
+      venv_gpu/Scripts/python llm_harness/inside.py evidence edit write  # 13c: where they differ, it writes the evidence itself
 """
 import json
 import re
@@ -702,9 +704,8 @@ def free_rule(model, tokenizer, row, conditions):
                    **steered_answers(model, tokenizer, picked, {name: None})[name]}}
 
 
-def free_rules(version, which="score"):
-    """Each version (unchanged, edit, random, lora) picks its rule and answers: on 2019 ("score"),
-    or on 10 build questions ("check") to see that it runs."""
+def load_version(version):
+    """8-bit Gemma: unchanged, with edit 6, with its random control, or with the LoRA."""
     model, tokenizer = load_gemma(bits=8)
     if version == "lora":
         from peft import PeftModel
@@ -715,13 +716,108 @@ def free_rules(version, which="score"):
         apply_changes(model, shuffled(changes) if version == "random" else changes)
     else:
         assert version == "unchanged", version
+    return model, tokenizer
+
+
+def free_rules(version, which="score"):
+    """Each version (unchanged, edit, random, lora) picks its rule and answers: on 2019 ("score"),
+    or on 10 build questions ("check") to see that it runs."""
+    model, tokenizer = load_version(version)
     questions = questions_with_labels()
     rows = build_sample(questions).head(10) if which == "check" else questions[questions["half"] == "score"]
     save_answers(OUT / f"step11c_{which}_{version}.csv", rows, model, tokenizer, {version: None}, answers=free_rule)
 
 
+# ---------- step 13c: do the edits change the evidence it cites? (see PLAN_13.md) ----------
+
+CITED = re.compile(r'"day":\s*(-?\d+),\s*"field":\s*"(\w+)",\s*"value":\s*(-?[\d.]+)')
+
+
+@torch.no_grad()
+def evidence_choices(model, tokenizer, row):
+    """At each token of the saved evidence (the reply up to "rule"), the most likely next token. One full pass."""
+    encode = lambda text: tokenizer(text, add_special_tokens=False).input_ids
+    prompt = tokenizer.apply_chat_template(row["messages"], tokenize=False, add_generation_prompt=True)
+    start, ids = encode(prompt), encode(prompt + row["reply"][:row["reply"].index(RULE_START)])
+    assert ids[:len(start)] == start
+    n = len(ids) - len(start)
+    logits = model(input_ids=torch.tensor([ids], device=model.device), logits_to_keep=n + 1).logits[0, :-1]
+    return {"saved": ids[len(start):], "choices": logits.argmax(-1).tolist()}
+
+
+def read_choices(version):
+    path = OUT / f"step13c_choices_{version}.jsonl"
+    return {tuple(r["key"]): r for r in map(json.loads, open(path, encoding="utf-8"))} if path.exists() else {}
+
+
+def evidence(version):
+    """13c part 1: evidence_choices on 2019's 1,296 questions. Saved after each one, so a stopped run carries on."""
+    done = read_choices(version)
+    model, tokenizer = load_version(version)
+    questions = questions_with_labels()
+    rows = questions[questions["half"] == "score"]
+    start = time.time()
+    with open(OUT / f"step13c_choices_{version}.jsonl", "a", encoding="utf-8") as out:
+        for i, (_, row) in enumerate(rows.iterrows()):
+            key = [row["run"], row["market"], str(row["day"].date())]
+            if tuple(key) not in done:
+                out.write(json.dumps({"key": key, **evidence_choices(model, tokenizer, row)}) + "\n")
+                out.flush()
+            if (i + 1) % 100 == 0:
+                print(f"{i + 1} of {len(rows)} questions, {(time.time() - start) / 60:.0f} min", flush=True)
+
+
+def wrong_numbers(text, table):
+    """How many cited numbers don't match the table. A citation the table doesn't have (a day or field outside it) counts as wrong."""
+    from llm_harness.checks import wrong_citations
+
+    cited = [{"day": int(d), "field": f, "value": float(v)} for d, f, v in CITED.findall(text)]
+    fine = [c for c in cited if -20 <= c["day"] <= -1 and c["field"] in ("open", "high", "low", "close")]
+    return len(cited), wrong_citations(fine, table) + len(cited) - len(fine)
+
+
+@torch.no_grad()
+def written_evidence(version, most=20):
+    """13c part 2: where its choices differ from the unchanged model's, it writes the evidence itself from the first
+    different token. At most `most` questions, in a fixed random order. Its cited numbers are checked against the table."""
+    import random
+
+    from llm_harness import explained
+    from llm_harness.questions import days_before
+    from llm_harness.run_feedback import load
+
+    mine, unchanged = read_choices(version), read_choices("unchanged")
+    assert len(mine) == len(unchanged) == 1296
+    differ = sorted(key for key in mine if mine[key]["choices"] != unchanged[key]["choices"])
+    picks = random.Random(0).sample(differ, min(most, len(differ)))
+    model, tokenizer = load_version(version)
+    questions = load_all_runs()
+    markets = {dataset: load(dataset) for dataset in ("planted", "real")}
+    out = []
+    for run, market, day in picks:
+        row = questions[(questions["run"] == run) & (questions["market"] == market) & (questions["day"] == day)].iloc[0]
+        table = explained.rescaled(days_before(markets[run.split("_")[0]][market], pd.Timestamp(day)))
+        saved, choices = mine[run, market, day]["saved"], mine[run, market, day]["choices"]
+        first = next(i for i, (a, b) in enumerate(zip(choices, unchanged[run, market, day]["choices"])) if a != b)
+        prompt = tokenizer(tokenizer.apply_chat_template(row["messages"], tokenize=False, add_generation_prompt=True),
+                           add_special_tokens=False).input_ids
+        ids = torch.tensor([prompt + saved[:first] + [choices[first]]], device=model.device)
+        new = model.generate(input_ids=ids, max_new_tokens=150, do_sample=False, stop_strings=['"rule"'], tokenizer=tokenizer)
+        written = tokenizer.decode(saved[:first] + [choices[first]] + new[0, ids.shape[1]:].tolist())
+        saved_text = row["reply"][:row["reply"].index(RULE_START)]
+        out.append({"run": run, "market": market, "day": day, "first different token": first, "written": written,
+                    **dict(zip(["cited", "wrong"], wrong_numbers(written, table))),
+                    **dict(zip(["saved cited", "saved wrong"], wrong_numbers(saved_text, table)))})
+        print(f"{len(out)} of {len(picks)}", flush=True)
+    pd.DataFrame(out).to_csv(OUT / f"step13c_written_{version}.csv", index=False)
+
+
 if __name__ == "__main__":
-    if "rules" in sys.argv:
+    if "evidence" in sys.argv and "write" in sys.argv:
+        written_evidence(sys.argv[2])
+    elif "evidence" in sys.argv:
+        evidence(sys.argv[2])
+    elif "rules" in sys.argv:
         free_rules(sys.argv[2], "check" if "check" in sys.argv else "score")
     elif "reproduce" in sys.argv:
         reproduce(bits=8 if "8" in sys.argv else 4)
