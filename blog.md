@@ -93,6 +93,8 @@ Then I tried three ways to close the gap. Each was tuned on 2017–2018 and scor
 
 None of them added market skill: on real data it stayed at 49–51%. Teaching a model to follow its rule turned out to be easy. It doesn't make the rule any good.
 
+Then I asked whether a bigger model needs any of this. Nemotron 3.5 Super (120 billion parameters, on NVIDIA's free API) got the same questions. It followed the rule it named 91–97% of the time, against Gemma's 35–64%, with no help. Told which rule works on the made-up markets, it beat its twin by 3 points (p = 0.055), and on real data it had no skill (AUC 0.49). Following a rule comes with size. Finding a good one doesn't.
+
 ## What I learned
 
 **About markets**
@@ -145,7 +147,7 @@ None of them added market skill: on real data it stayed at 49–51%. Teaching a 
 
 **The language models**
 
-- **Try a frontier model, but only on days after its training data ends.** A bigger model would probably follow its own rule better. Its knowledge of past prices is also bigger, so the risk of it remembering instead of predicting grows too. I doubt it would find direction skill in past prices that no other model found, but whether it applies its own rule is a separate question, and a bigger model could change that answer.
+- **Try a frontier model, but only on days after its training data ends** (a 120B model done since, on past days: it follows its rule). A bigger model would probably follow its own rule better. Its knowledge of past prices is also bigger, so the risk of it remembering instead of predicting grows too. I doubt it would find direction skill in past prices that no other model found, but whether it applies its own rule is a separate question, and a bigger model could change that answer.
 - **Ask more questions.** The feedback test's differences were within 1.3 points, which is too small to tell apart with this many questions.
 - **Look inside (done since: see above).** Interpretability work has found readable features in neural networks, from curve detectors in image models to a "Golden Gate Bridge" feature in a language model. Probing Gemma's and Llama's activations could show whether the model represents the rule it names and then overrides it with an "up" habit, or never really uses it. As with the GRU, it would need a control: the same probe on a model that wasn't given the rule.
 - **Steer it (done since).** A steering vector (the average activation when it answers "down" minus the average when it answers "up", added while it answers) could test whether the gap between its stated rule and its answer can be closed. That's a test of whether it can follow a rule. It wouldn't add market skill that isn't in the data, and any training on prices would have to keep the same walk-forward split.

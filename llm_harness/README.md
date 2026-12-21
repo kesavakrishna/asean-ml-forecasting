@@ -14,6 +14,7 @@ This folder is a separate experiment from the main project. It reuses the main p
 | 4. Old local model | Test 1 on Llama 2 7B, whose training data ends in 2022–23 | **Done.** Like Gemma: no skill, no clear memory. See `accuracy_llama2.ipynb` |
 | 5. With indicators (step 10) | Test 3 again, with the direction of each move and Kim's 12 indicators written below the table. Was reading the numbers the problem? | **Gemma 3 4B: done.** No. It now copies the 1-day move's direction (61–65% of answers), whatever rule it names: in the planted tester run it named "reverse" every time and agreed with it only 35% of the time. No run beats its twin; real-data AUC 0.50, the same as the ML models. See `with_indicators.ipynb` and [PLAN_more_inputs.md](../PLAN_more_inputs.md) |
 | 6. Inside the model (step 11) | Does it work out its rule's answer, and can steering, a fine-tune or a weight edit make it follow it? | **8-bit Gemma 3 4B: done.** Its rule's answer is readable inside (layers 20–30), but it answers the word: "follow" pushes it to "up", "reverse" to "down". On 2019's planted tester questions, agreement with its rule: unchanged 32%, best steering 59%, a LoRA fine-tune 99.8%, a calculated edit to 0.066% of its weights 96.3%, a random edit 33%. None adds market skill (real-data accuracy 49–51%). Step 11c: when it picks the rule itself, the edit leaves its choice of rule alone (98–100% the same), while the LoRA changes it on about a third of none-run questions. See `steering.ipynb`, `weight_edits.ipynb`, `rule_choice.ipynb`, [PLAN_11b.md](PLAN_11b.md) and [PLAN_11c.md](PLAN_11c.md) |
+| 7. A bigger model (step 12) | Step 10 again on Nemotron 3.5 Super (120B, 12B active), on NVIDIA's free API. Does a bigger model follow its own rule? | **Done.** Yes: its answer agrees with its named rule 91–97% in every run (Gemma 4B: 35–64%). Told which rule works on planted data, it beats its twin by 3.1 points, p = 0.055: just short of the plan's bar, partly because the twin also found the rule about half the time. Real-data AUC 0.494. See `with_indicators_nemotron.ipynb` and [PLAN_12.md](PLAN_12.md) |
 
 ## Files
 
@@ -42,6 +43,8 @@ This folder is a separate experiment from the main project. It reuses the main p
 | `weight_edits.ipynb` | Stage 4's 2019 scores: the chosen edit against steering, the LoRA and a random edit |
 | `PLAN_11c.md` | Step 11c's plan: does it still follow its rule when it picks the rule itself? (added after looking) |
 | `rule_choice.ipynb` | Step 11c's scores: which rule each version names, and whether it follows it |
+| `PLAN_12.md` | Step 12's plan: step 10 again on Nemotron 3.5 Super |
+| `with_indicators_nemotron.ipynb` | Step 12's scores, next to Gemma 4B's |
 | `accuracy.ipynb` | Test 1's scores for Gemma: the three comparisons, the fake-data check, and a year-by-year look |
 | `accuracy_llama2.ipynb` | The same scores for Llama 2 |
 | `reasoning.ipynb` | Test 2's scores: the checks on each explanation, and the mirrored-against-control result |
