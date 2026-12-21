@@ -19,6 +19,7 @@ Run:  venv_gpu/Scripts/python llm_harness/inside.py reproduce     # stage 0: doe
       venv_gpu/Scripts/python llm_harness/inside.py inputs        # 11b stage 4: what feeds each late layer's output weights
       venv_gpu/Scripts/python llm_harness/inside.py edit 1        # 11b stage 4: attempt 1's answers on the build sample
       venv_gpu/Scripts/python llm_harness/inside.py edit 6 random # 11b stage 4: its random control (add "score" for 2019)
+      venv_gpu/Scripts/python llm_harness/inside.py rules edit check  # 11c: it picks its rule (unchanged, edit, random, lora; drop "check" for 2019)
 """
 import json
 import re
@@ -356,7 +357,7 @@ def steer(which):
     save_answers(OUT / f"stage2_{which}.csv", rows, model, tokenizer, conditions)
 
 
-def save_answers(path, rows, model, tokenizer, conditions):
+def save_answers(path, rows, model, tokenizer, conditions, answers=None):
     """Answer every question under every condition. Saves after each question, so a stopped run carries on where it left off."""
     done = set()
     if path.exists():
@@ -366,7 +367,7 @@ def save_answers(path, rows, model, tokenizer, conditions):
     start = time.time()
     for i, (_, row) in enumerate(rows.iterrows()):
         out = [{**row.drop(["messages", "reply"]).to_dict(), "condition": name, **result}
-               for name, result in steered_answers(model, tokenizer, row, conditions).items()]
+               for name, result in (answers or steered_answers)(model, tokenizer, row, conditions).items()]
         out = pd.DataFrame(out).assign(steered=lambda t: np.where(t["gap"] > 0, "up", "down"))
         out.to_csv(path, mode="a", header=not path.exists(), index=False)
         if (i + 1) % 10 == 0:
@@ -664,9 +665,65 @@ def try_edit(attempt, which="build", control=False):
     name = f"edit {attempt}" + (" random" if control else "")
     save_answers(OUT / f"stage4_{which}_{attempt}{'_random' if control else ''}.csv", rows, model, tokenizer, {name: None})
 
+# ---------- step 11c: does it follow its rule when it picks the rule itself? (see PLAN_11c.md) ----------
+
+RULES = ["follow the 1-day move", "reverse the 1-day move", "follow the 5-day move", "reverse the 5-day move",
+         "follow the 20-day move", "reverse the 20-day move", "none of these"]  # step 10's menu
+RULE_START = '"rule": "'
+
+
+@torch.no_grad()
+def free_rule(model, tokenizer, row, conditions):
+    """It picks the rule itself, one token at a time among the 7 allowed (as llama.cpp's forced format did), then answers.
+    The evidence it cited is kept from the saved reply."""
+    reply = row["reply"]
+    cut = reply.index(RULE_START) + len(RULE_START)
+    assert reply.index(ANSWER_START) > cut
+    start = tokenizer.apply_chat_template(row["messages"], tokenize=False, add_generation_prompt=True) + reply[:cut]
+    encode = lambda text: tokenizer(text, add_special_tokens=False).input_ids
+    ids = encode(start)
+    options = {rule: encode(start + rule)[len(ids):] for rule in RULES}
+    assert all(encode(start + rule)[:len(ids)] == ids for rule in RULES)
+    step = 0
+    while len(options) > 1:
+        allowed = {tokens[step] for tokens in options.values()}
+        if len(allowed) > 1:  # a real choice: one full pass
+            so_far = next(iter(options.values()))[:step]
+            logits = model(input_ids=torch.tensor([ids + so_far], device=model.device), logits_to_keep=1).logits[0, -1]
+            pick = max(allowed, key=lambda token: logits[token].item())
+            options = {rule: tokens for rule, tokens in options.items() if tokens[step] == pick}
+        step += 1
+    rule = next(iter(options))
+    rest = reply[cut:]
+    between = rest[rest.index('"'):rest.index(ANSWER_START) + len(ANSWER_START)]  # '",\n  "answer": "'
+    picked = {**row, "reply": reply[:cut] + rule + between, "rule": rule}
+    name = next(iter(conditions))
+    return {name: {"free_rule": rule, "free_rule_answer": rule_answer(picked),
+                   **steered_answers(model, tokenizer, picked, {name: None})[name]}}
+
+
+def free_rules(version, which="score"):
+    """Each version (unchanged, edit, random, lora) picks its rule and answers: on 2019 ("score"),
+    or on 10 build questions ("check") to see that it runs."""
+    model, tokenizer = load_gemma(bits=8)
+    if version == "lora":
+        from peft import PeftModel
+        model = PeftModel.from_pretrained(model, LORA).get_base_model()
+        model.eval()
+    elif version in ("edit", "random"):
+        changes = calculated_changes(model, tokenizer, *CALCULATED_EDITS[6])
+        apply_changes(model, shuffled(changes) if version == "random" else changes)
+    else:
+        assert version == "unchanged", version
+    questions = questions_with_labels()
+    rows = build_sample(questions).head(10) if which == "check" else questions[questions["half"] == "score"]
+    save_answers(OUT / f"step11c_{which}_{version}.csv", rows, model, tokenizer, {version: None}, answers=free_rule)
+
 
 if __name__ == "__main__":
-    if "reproduce" in sys.argv:
+    if "rules" in sys.argv:
+        free_rules(sys.argv[2], "check" if "check" in sys.argv else "score")
+    elif "reproduce" in sys.argv:
         reproduce(bits=8 if "8" in sys.argv else 4)
     elif "activations" in sys.argv:
         save_activations()
