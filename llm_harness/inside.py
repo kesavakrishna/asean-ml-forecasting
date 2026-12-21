@@ -790,11 +790,13 @@ def written_evidence(version, most=20):
     assert len(mine) == len(unchanged) == 1296
     differ = sorted(key for key in mine if mine[key]["choices"] != unchanged[key]["choices"])
     picks = random.Random(0).sample(differ, min(most, len(differ)))
+    path = OUT / f"step13c_written_{version}.csv"
+    done = set(zip(*pd.read_csv(path)[["run", "market", "day"]].T.to_numpy())) if path.exists() else set()
+    picks = [key for key in picks if key not in done]  # saved after each one, so a stopped run carries on
     model, tokenizer = load_version(version)
     questions = load_all_runs()
     markets = {dataset: load(dataset) for dataset in ("planted", "real")}
-    out = []
-    for run, market, day in picks:
+    for n, (run, market, day) in enumerate(picks):
         row = questions[(questions["run"] == run) & (questions["market"] == market) & (questions["day"] == day)].iloc[0]
         table = explained.rescaled(days_before(markets[run.split("_")[0]][market], pd.Timestamp(day)))
         saved, choices = mine[run, market, day]["saved"], mine[run, market, day]["choices"]
@@ -805,11 +807,11 @@ def written_evidence(version, most=20):
         new = model.generate(input_ids=ids, max_new_tokens=150, do_sample=False, stop_strings=['"rule"'], tokenizer=tokenizer)
         written = tokenizer.decode(saved[:first] + [choices[first]] + new[0, ids.shape[1]:].tolist())
         saved_text = row["reply"][:row["reply"].index(RULE_START)]
-        out.append({"run": run, "market": market, "day": day, "first different token": first, "written": written,
-                    **dict(zip(["cited", "wrong"], wrong_numbers(written, table))),
-                    **dict(zip(["saved cited", "saved wrong"], wrong_numbers(saved_text, table)))})
-        print(f"{len(out)} of {len(picks)}", flush=True)
-    pd.DataFrame(out).to_csv(OUT / f"step13c_written_{version}.csv", index=False)
+        pd.DataFrame([{"run": run, "market": market, "day": day, "first different token": first, "written": written,
+                       **dict(zip(["cited", "wrong"], wrong_numbers(written, table))),
+                       **dict(zip(["saved cited", "saved wrong"], wrong_numbers(saved_text, table)))}]
+                     ).to_csv(path, mode="a", header=not path.exists(), index=False)
+        print(f"{n + 1} of {len(picks)} left", flush=True)
 
 
 if __name__ == "__main__":
