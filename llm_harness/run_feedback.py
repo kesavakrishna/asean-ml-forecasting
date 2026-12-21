@@ -58,15 +58,16 @@ def days_in(month, markets):
     return chosen
 
 
-def predict(saved, markets, market, day, notebook, run, extra=None):
+def predict(saved, markets, market, day, notebook, run, extra=None, model=MODEL, settings=None):
     """One question, with the notebook in front of the model. Returns what happened.
 
     extra: for step 10, a function that turns the table into lines added below it.
+    model, settings: for step 12, another model and any request settings it needs.
     """
     rows = days_before(markets[market], day)
     checks.check_wall(rows, day)  # before anything is sent
     table = explained.rescaled(rows)
-    request = explained.request(MODEL, explained.question(table, notebook, extra(table) if extra else None))
+    request = {**explained.request(model, explained.question(table, notebook, extra(table) if extra else None)), **(settings or {})}
     answer = checks.read_reply(saved.ask(request, run=run, market=market, day=f"{day:%Y-%m-%d}")["reply"])
     if answer is None:
         return None
@@ -103,23 +104,23 @@ def scorecard(month, results, markets, kind):
     return "\n".join(lines)
 
 
-def rewrite(saved, notebook, card, run, month):
+def rewrite(saved, notebook, card, run, month, model=MODEL, settings=None):
     """The model's new notebook, at most MOST_WORDS words."""
     text = (f"You keep a notebook of rules for forecasting whether a stock index closes up or down the next day.\n\n"
             f"Your notebook so far:\n{notebook}\n\n{card}\n\n"
             f"Write your new notebook: the rules you now believe, in at most {MOST_WORDS} words. "
             "Keep what worked and change what didn't. Reply with the notebook only.")
-    request = {"model": MODEL, "temperature": 0, "max_tokens": 400,
-               "messages": [{"role": "system", "content": REWRITE_SYSTEM}, {"role": "user", "content": text}]}
+    request = {"model": model, "temperature": 0, "max_tokens": 400,
+               "messages": [{"role": "system", "content": REWRITE_SYSTEM}, {"role": "user", "content": text}], **(settings or {})}
     reply = saved.ask(request, run=run, month=str(month), step="rewrite")["reply"]
     words = (reply["choices"][0]["message"]["content"] or "").split()
     return " ".join(words[:MOST_WORDS]) or EMPTY_NOTEBOOK
 
 
-def run(dataset, kind, months, extra=None, suffix=""):
-    """One run of the loop. Its state is saved after every month. extra and suffix are for step 10."""
+def run(dataset, kind, months, extra=None, suffix="", model=MODEL, url=LOCAL_URL, settings=None):
+    """One run of the loop. Its state is saved after every month. extra and suffix are for step 10; model, url and settings for step 12."""
     name = f"feedback_{dataset}_{kind}{suffix}" + ("_pilot" if months is PILOT_MONTHS else "")
-    saved = Saved(name, LOCAL_URL)
+    saved = Saved(name, url)
     state_path = SAVED / f"{name}_state.json"
     state = json.loads(state_path.read_text(encoding="utf-8")) if state_path.exists() else {"months": []}
     markets = load(dataset)
@@ -131,9 +132,9 @@ def run(dataset, kind, months, extra=None, suffix=""):
         notebook = state["months"][-1]["notebook after"] if state["months"] and kind != "none" else EMPTY_NOTEBOOK
         jobs = days_in(month, markets)
         with ThreadPoolExecutor(max_workers=4) as pool:
-            results = [r for r in pool.map(lambda job: predict(saved, markets, *job, notebook, name, extra), jobs) if r]
+            results = [r for r in pool.map(lambda job: predict(saved, markets, *job, notebook, name, extra, model, settings), jobs) if r]
         card = scorecard(month, results, markets, kind)
-        new_notebook = notebook if kind == "none" else rewrite(saved, notebook, card, name, month)
+        new_notebook = notebook if kind == "none" else rewrite(saved, notebook, card, name, month, model, settings)
         state["months"].append({"month": str(month), "notebook used": notebook, "results": results,
                                 "scorecard": card, "notebook after": new_notebook})
         state_path.write_text(json.dumps(state, indent=1), encoding="utf-8")  # durable: a restart continues from here

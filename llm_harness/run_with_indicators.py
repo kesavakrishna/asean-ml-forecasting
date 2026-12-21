@@ -6,6 +6,7 @@ with the plan. Test 3's files and saved answers don't change.
 Run from the project folder, with the Gemma server running (see README.md):
     python -m llm_harness.run_with_indicators pilot   # 3 months of 2016 data, not scored
     python -m llm_harness.run_with_indicators         # the three runs
+    python -m llm_harness.run_with_indicators nemotron [pilot]  # step 12: the same on Nemotron 3.5 Super, on NIM (see PLAN_12.md)
 """
 import ctypes
 import math
@@ -13,10 +14,13 @@ import os
 import sys
 
 from features import indicator_values
+from llm_harness.client import NIM_URL
 from llm_harness.rules import WINDOWS
 from llm_harness.run_feedback import MONTHS, PILOT_MONTHS, run
 
 SUFFIX = "_indicators"
+NEMOTRON = {"model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "url": NIM_URL,
+            "settings": {"chat_template_kwargs": {"enable_thinking": False}}}  # step 12
 RUNS = [("planted", "tester"), ("planted", "none"), ("real", "none")]
 NAMES = {  # column in features.py -> how the model sees it
     "stoch_k": "stochastic %K", "stoch_d": "stochastic %D", "slow_d": "slow %D",
@@ -40,8 +44,9 @@ def extra_lines(table):
 if __name__ == "__main__":
     if os.name == "nt":
         ctypes.windll.kernel32.SetThreadExecutionState(ctypes.c_uint(0x80000001))  # no idle sleep while this runs
+    model, suffix = (NEMOTRON, SUFFIX + "_nemotron") if "nemotron" in sys.argv else ({}, SUFFIX)
     if "pilot" in sys.argv:
-        run("real", "tester", PILOT_MONTHS, extra_lines, SUFFIX)
+        run("real", "tester", PILOT_MONTHS, extra_lines, suffix, **model)
     else:
         for dataset, kind in RUNS:
-            run(dataset, kind, MONTHS, extra_lines, SUFFIX)
+            run(dataset, kind, MONTHS, extra_lines, suffix, **model)
