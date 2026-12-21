@@ -13,6 +13,7 @@ This folder is a separate experiment from the main project. It reuses the main p
 | 3. Feedback | Given a scorecard each month, does its notebook of rules get better? | **Gemma 3 4B: done.** No run beats its twin (all within 1.3 points). Told which rule works on planted data, it names that rule every time but its answers don't follow it. See `feedback.ipynb` |
 | 4. Old local model | Test 1 on Llama 2 7B, whose training data ends in 2022–23 | **Done.** Like Gemma: no skill, no clear memory. See `accuracy_llama2.ipynb` |
 | 5. With indicators (step 10) | Test 3 again, with the direction of each move and Kim's 12 indicators written below the table. Was reading the numbers the problem? | **Gemma 3 4B: done.** No. It now copies the 1-day move's direction (61–65% of answers), whatever rule it names: in the planted tester run it named "reverse" every time and agreed with it only 35% of the time. No run beats its twin; real-data AUC 0.50, the same as the ML models. See `with_indicators.ipynb` and [PLAN_more_inputs.md](../PLAN_more_inputs.md) |
+| 6. Inside the model (step 11) | Does it work out its rule's answer, and can steering, a fine-tune or a weight edit make it follow it? | **8-bit Gemma 3 4B: done.** Its rule's answer is readable inside (layers 20–30), but it answers the word: "follow" pushes it to "up", "reverse" to "down". On 2019's planted tester questions, agreement with its rule: unchanged 32%, best steering 59%, a LoRA fine-tune 99.8%, a calculated edit to 0.066% of its weights 96.3%, a random edit 33%. None adds market skill (real-data accuracy 49–51%). See `steering.ipynb`, `weight_edits.ipynb` and [PLAN_11b.md](PLAN_11b.md) |
 
 ## Files
 
@@ -33,8 +34,12 @@ This folder is a separate experiment from the main project. It reuses the main p
 | `llama2_chat_template.jinja` | Llama 2's chat format. Its model file doesn't include one, so the server is given this |
 | `PLAN.md` | Test 1's plan and expected results, written before the run |
 | `PLAN_11.md` | Step 11's plan: probes inside Gemma, steering vectors, a small fine-tune and direct weight edits, with their controls and expected results |
-| `inside.py`, `inside.ipynb` | Step 11, stages 0–1: does `transformers` match llama.cpp (no: 83.5% in 4-bit, 86.0% in 8-bit), and probes. In the none runs Gemma works out its rule's answer and still answers against it on 41% of questions |
+| `inside.py` | Step 11's code: the replay scorer, probes, steering, the LoRA and the weight edits. Its run commands are at the top |
+| `inside.ipynb` | Step 11, stages 0–1: does `transformers` match llama.cpp (no: 83.5% in 4-bit, 86.0% in 8-bit), and probes. In the none runs Gemma works out its rule's answer and still answers against it on 41% of questions |
 | `PLAN_11b.md` | Step 11b's plan: steering, a fine-tune and weight edits on 8-bit Gemma (added after looking) |
+| `steering.ipynb` | Step 11b, stages 2–3: the steering vectors and the LoRA fine-tune, scored on 2019 |
+| `weight_edits.md` | Stage 4's log: six weight edits, the reasoning behind each, and their build-sample scores |
+| `weight_edits.ipynb` | Stage 4's 2019 scores: the chosen edit against steering, the LoRA and a random edit |
 | `accuracy.ipynb` | Test 1's scores for Gemma: the three comparisons, the fake-data check, and a year-by-year look |
 | `accuracy_llama2.ipynb` | The same scores for Llama 2 |
 | `reasoning.ipynb` | Test 2's scores: the checks on each explanation, and the mirrored-against-control result |

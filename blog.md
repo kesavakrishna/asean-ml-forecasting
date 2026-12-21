@@ -81,6 +81,18 @@ Volatility passed the same check. On the four new markets, HAR again beat GARCH,
 
 One more test is still to come, and it can't be rushed. I froze all 420 models on the data up to 23 October 2026 and put a fingerprint (a hash) of each in the repository. In late 2027 they'll be scored on a year of days that didn't exist when they were trained, so no choice I made can have seen them.
 
+## Inside the language model
+
+In the side experiment, Gemma named a rule and then didn't follow it. So I looked inside. Its rule's answer was there, readable from the middle of the network, even when it answered against it. What it actually followed was the word: "follow" pushed it towards "up" whatever the last move was, and "reverse" towards "down".
+
+Then I tried three ways to close the gap. Each was tuned on 2017–2018 and scored once on 2019:
+
+- **Steering** (adding a direction to its activations while it answers): 32% to 59% agreement with its rule, partly by making it say "up" more.
+- **A small fine-tune** on 600 examples: 99.8%.
+- **A direct weight edit**, calculated rather than trained, changing 0.066% of one layer's weights: 96.3%. The same numbers shuffled to random places did nothing (33%).
+
+None of them added market skill: on real data it stayed at 49–51%. Teaching a model to follow its rule turned out to be easy. It doesn't make the rule any good.
+
 ## What I learned
 
 **About markets**
@@ -135,9 +147,10 @@ One more test is still to come, and it can't be rushed. I froze all 420 models o
 
 - **Try a frontier model, but only on days after its training data ends.** A bigger model would probably follow its own rule better. Its knowledge of past prices is also bigger, so the risk of it remembering instead of predicting grows too. I doubt it would find direction skill in past prices that no other model found, but whether it applies its own rule is a separate question, and a bigger model could change that answer.
 - **Ask more questions.** The feedback test's differences were within 1.3 points, which is too small to tell apart with this many questions.
-- **Look inside.** Interpretability work has found readable features in neural networks, from curve detectors in image models to a "Golden Gate Bridge" feature in a language model. Probing Gemma's and Llama's activations could show whether the model represents the rule it names and then overrides it with an "up" habit, or never really uses it. As with the GRU, it would need a control: the same probe on a model that wasn't given the rule.
-- **Steer it.** A steering vector (the average activation when it answers "down" minus the average when it answers "up", added while it answers) could test whether the gap between its stated rule and its answer can be closed. That's a test of whether it can follow a rule. It wouldn't add market skill that isn't in the data, and any training on prices would have to keep the same walk-forward split.
-- **Edit its weights directly.** A new MIT CSAIL report calls this weight-space programming: a frontier model reads a small network's weights and patches them, without training. It raised a small Qwen model's math score from 7.9% to 48.1% by editing 0.016% of its weights, mostly by ending its thinking loops. The report is unreviewed, but rule-following is the same kind of fault, so it's worth testing, against steering, a small fine-tune and a random edit.
+- **Look inside (done since: see above).** Interpretability work has found readable features in neural networks, from curve detectors in image models to a "Golden Gate Bridge" feature in a language model. Probing Gemma's and Llama's activations could show whether the model represents the rule it names and then overrides it with an "up" habit, or never really uses it. As with the GRU, it would need a control: the same probe on a model that wasn't given the rule.
+- **Steer it (done since).** A steering vector (the average activation when it answers "down" minus the average when it answers "up", added while it answers) could test whether the gap between its stated rule and its answer can be closed. That's a test of whether it can follow a rule. It wouldn't add market skill that isn't in the data, and any training on prices would have to keep the same walk-forward split.
+- **Edit its weights directly (done since).** A new MIT CSAIL report calls this weight-space programming: a frontier model reads a small network's weights and patches them, without training. It raised a small Qwen model's math score from 7.9% to 48.1% by editing 0.016% of its weights, mostly by ending its thinking loops. The report is unreviewed, but rule-following is the same kind of fault, so it's worth testing, against steering, a small fine-tune and a random edit.
+- **Test the edits on whole replies.** Every score above replayed a saved reply up to its answer, so the rule it named was fixed. An edit that makes it follow its rule might also change which rule it names.
 - **Let it call a tool.** It failed at turning "down" into "up". Giving it a function that applies the rule would separate choosing a rule from carrying it out.
 
 The code, the tests and every table are at [github.com/kesavakrishna/asean-ml-forecasting](https://github.com/kesavakrishna/asean-ml-forecasting).
