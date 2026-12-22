@@ -19,7 +19,7 @@ from llm_harness.run_sizes import MODELS
 from llm_harness.run_whole_replies import scales, server_adapters
 
 ROWS = 20
-PER_TASK = 200  # half with the rule given, half where the model picks it
+PER_TASK = {"score": 200, "pilot": 20, "build": 400}  # half with the rule given, half where the model picks it
 # Each task: what a row shows, the two things it can say, the rule that copies it, the rule that goes against it.
 TASKS = {
     "numbers": ("reading {n}: {value}, change: {cue}", ("up", "down"), "follow the last change", "reverse the last change",
@@ -45,12 +45,13 @@ def rule_says(task, rule, cue):
     return cue if rule == copy else words[1 - words.index(cue)]
 
 
-def questions(pilot=False):
-    """The same questions for every model. With the rule given, the 2 rules x 2 last rows are equally common."""
-    random = Random("pilot" if pilot else "score")
+def questions(which="score"):
+    """The same questions for every model. With the rule given, the 2 rules x 2 last rows are equally common.
+    "build" questions are only for calculating new edits (task_edits.py)."""
+    random = Random(which)
     out = []
     for task, (row, words, copy, against, ask) in TASKS.items():
-        for i in range(20 if pilot else PER_TASK):
+        for i in range(PER_TASK[which]):
             given = i % 2 == 0
             cue, rule = words[i // 2 % 2], (copy, against)[i // 4 % 2]
             cues = [random.choice(words) for _ in range(ROWS - 1)] + [cue]
@@ -77,7 +78,7 @@ def questions(pilot=False):
 def ask_all(name, url, extra, pilot):
     saved = Saved(f"tasks_{name}" + ("_pilot" if pilot else ""), url)
     with ThreadPoolExecutor(max_workers=4) as pool:
-        list(pool.map(lambda q: saved.ask({**q[0], **extra}, **q[1]), questions(pilot)))
+        list(pool.map(lambda q: saved.ask({**q[0], **extra}, **q[1]), questions("pilot" if pilot else "score")))
     print(f"{name}: {len(saved.records)} replies", flush=True)
 
 
