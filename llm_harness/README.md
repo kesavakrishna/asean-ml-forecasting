@@ -4,6 +4,13 @@ Can a language model predict tomorrow's market direction? And when it seems to, 
 
 This folder is a separate experiment from the main project. It reuses the main project's data loader and scoring.
 
+## The short answer
+
+- **Can it predict? No.** On real markets Gemma 3 4B, Llama 2 7B and Nemotron 3.5 Super (120B) are all at a coin flip.
+- **Does it remember? No clear sign of it** in the two small models. Nemotron's memory test was never finished.
+- **Does it follow the rule it names?** Gemma 4B often doesn't, and Nemotron does (91–97%). A small fine-tune or a calculated weight edit makes Gemma do it.
+- **Does following a rule help?** Only when the rule is good. It pays on made-up markets with a planted rule. On real markets no rule on the menu works.
+
 ## The tests
 
 | Test | Question | Status |
@@ -28,15 +35,15 @@ This folder is a separate experiment from the main project. It reuses the main p
 | `explained.py` | Tests 2 and 3: questions whose reply must give evidence, a rule from the menu, an answer and a confidence |
 | `rules.py` | The menu of checkable rules: what each rule says, turning a move upside down, and each rule's past hit rate |
 | `checks.py` | Checks around every call: the wall before, reading the reply and checking cited numbers after |
-| `fake_markets.py` | Made-up markets: random ones, and ones with a planted rule |
+| `fake_markets.py` | Made-up markets: random ones, ones with a planted rule, and a second set of those (step 13) |
 | `run_reasoning.py` | Test 2: each question asked four ways (base, rescaled, mirrored, control) |
 | `run_feedback.py` | Test 3: the monthly notebook loop, with its state saved after every month |
-| `run_with_indicators.py` | Test 5 (step 10): test 3's loop, with the moves and indicators added below the table |
+| `run_with_indicators.py` | Tests 5, 7 and 8 (steps 10, 12 and 13): test 3's loop, with the moves and indicators added below the table. `nemotron`, `planted2` and `tool` pick the later versions |
 | `PLAN_2_3.md` | Tests 2 and 3's plan and expected results, written before the runs |
 | `llama2_chat_template.jinja` | Llama 2's chat format. Its model file doesn't include one, so the server is given this |
 | `PLAN.md` | Test 1's plan and expected results, written before the run |
 | `PLAN_11.md` | Step 11's plan: probes inside Gemma, steering vectors, a small fine-tune and direct weight edits, with their controls and expected results |
-| `inside.py` | Step 11's code: the replay scorer, probes, steering, the LoRA and the weight edits. Its run commands are at the top |
+| `inside.py` | Step 11's code: the replay scorer, probes, steering, the LoRA and the weight edits. Also step 13's evidence check and step 14's adapters. Its run commands are at the top |
 | `inside.ipynb` | Step 11, stages 0–1: does `transformers` match llama.cpp (no: 83.5% in 4-bit, 86.0% in 8-bit), and probes. In the none runs Gemma works out its rule's answer and still answers against it on 41% of questions |
 | `PLAN_11b.md` | Step 11b's plan: steering, a fine-tune and weight edits on 8-bit Gemma (added after looking) |
 | `steering.ipynb` | Step 11b, stages 2–3: the steering vectors and the LoRA fine-tune, scored on 2019 |
@@ -82,6 +89,9 @@ python -m llm_harness.run_accuracy gemma         # the real test
 python -m llm_harness.run_reasoning               # test 2, about 25 minutes
 python -m llm_harness.run_feedback real tester    # test 3: one run (data: real, random, planted; feedback: none, scorecard, tester)
 python -m llm_harness.run_with_indicators         # test 5: three runs, about 2 hours
+python -m llm_harness.run_with_indicators nemotron            # test 7: the same on Nemotron, about 3 hours
+python -m llm_harness.run_with_indicators nemotron planted2   # test 8a: new made-up markets, about 2 hours
+python -m llm_harness.run_with_indicators tool                # test 8b: Gemma with the rule tool, about 1.5 hours
 ```
 
 Replies are saved in `results/llm/`, which is not in git. A stopped run carries on where it left off.
@@ -90,7 +100,7 @@ Replies are saved in `results/llm/`, which is not in git. A stopped run carries 
 
 Two large things this project needs are not in git. Checked on 2026-12-11: both can still be downloaded.
 
-**`venv_gpu/`** (3.5 GB) is only for step 11 (`inside.py`, `inside.ipynb`), which needs GPU PyTorch. Everything else uses `venv/`. To rebuild it with the same versions (Python 3.13), from the project folder:
+**`venv_gpu/`** (3.5 GB) is only for `inside.py` and `inside.ipynb` (steps 11, 13 and 14), which need GPU PyTorch. Everything else uses `venv/`. To rebuild it with the same versions (Python 3.13), from the project folder:
 
 ```
 python -m venv venv_gpu
@@ -99,11 +109,12 @@ venv_gpu\Scripts\python -m pip install --no-deps -r llm_harness/requirements_ins
 
 `inside.py` also downloads `google/gemma-3-4b-it` from Hugging Face the first time it runs. You may need to accept Gemma's licence there and log in first.
 
-**The model files** (6.1 GB) were kept in `C:\code\llm_tools\models`. Check a new download with `certutil -hashfile <file> SHA256`, because a different file can give different results:
+**The model files** go in `C:\code\llm_tools\models`. Check a new download with `certutil -hashfile <file> SHA256`, because a different file can give different results:
 
 | File | Hugging Face repo | SHA-256 |
 |---|---|---|
 | `gemma-3-4b-it-Q4_K_M.gguf` | `ggml-org/gemma-3-4b-it-GGUF` | `882e8d2db44dc554fb0ea5077cb7e4bc49e7342a1f0da57901c0802ea21a0863` |
+| `gemma-3-4b-it-Q8_0.gguf` (step 14 only) | `ggml-org/gemma-3-4b-it-GGUF` | `97b06383df48336e7d2f9b56b6ce545e0fa476407a62c0bd081b53447a58e644` |
 | `llama-2-7b-chat.Q4_K_M.gguf` | `TheBloke/Llama-2-7B-Chat-GGUF` | `08a5566d61d7cb6b420c3e4387a39e0078e1f2fe5f055f3a03887385304d4bfa` |
 
 The llama.cpp on this computer is build 12329 (commit `0d69255c5`, Windows CUDA), in `C:\code\llm_tools\llama.cpp`.
