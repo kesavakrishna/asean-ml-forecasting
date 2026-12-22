@@ -78,4 +78,4 @@ if __name__ == "__main__":
     japan = count(fake, None).set_index("market").loc["Japan"]
     assert (japan["all_articles"], japan["all_tone"], japan["all_very_negative"], japan["money_articles"]) == (2, -4, 1, 1)
     FOLDER.mkdir(parents=True, exist_ok=True)
-    Parallel(n_jobs=5)(delayed(one_month)(month) for month in pd.period_range(FIRST, LAST, freq="M"))
+    Parallel(n_jobs=3)(delayed(one_month)(month) for month in pd.period_range(FIRST, LAST, freq="M"))

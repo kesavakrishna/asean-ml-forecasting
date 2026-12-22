@@ -36,7 +36,8 @@ def load(name):
 
         @torch.no_grad()
         def predict(rows):
-            out = model(past_values=[torch.tensor(r, dtype=torch.float32) for r in rows])
+            # Without forecast_context_len it pads every series to 16,384 days: the same answers, 18 times slower.
+            out = model(past_values=[torch.tensor(r, dtype=torch.float32) for r in rows], forecast_context_len=DAYS_SHOWN)
             return out.mean_predictions[:, 0].numpy()  # this model's "mean" is its median output
     return predict
 
