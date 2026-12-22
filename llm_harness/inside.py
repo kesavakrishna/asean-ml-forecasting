@@ -22,6 +22,7 @@ Run:  venv_gpu/Scripts/python llm_harness/inside.py reproduce     # stage 0: doe
       venv_gpu/Scripts/python llm_harness/inside.py rules edit check  # 11c: it picks its rule (unchanged, edit, random, lora; drop "check" for 2019)
       venv_gpu/Scripts/python llm_harness/inside.py evidence edit     # 13c: its choices along the saved evidence (unchanged first)
       venv_gpu/Scripts/python llm_harness/inside.py evidence edit write  # 13c: where they differ, it writes the evidence itself
+      venv_gpu/Scripts/python llm_harness/inside.py adapter edit      # 14: edit 6 (or "random") as a LoRA for llama.cpp
 """
 import json
 import re
@@ -814,8 +815,35 @@ def written_evidence(version, most=20):
         print(f"{n + 1} of {len(picks)} left", flush=True)
 
 
+# ---------- step 14: the edits as llama.cpp adapters, for whole replies (see PLAN_14.md) ----------
+
+def save_adapter(version):
+    """Edit 6 ("edit") or its random control ("random") as a PEFT LoRA, so llama.cpp's converter can read it.
+    A is the whole change and B the identity, so B @ A is the change exactly (the control isn't low-rank)."""
+    from safetensors.torch import save_file
+
+    model, tokenizer = load_gemma(bits=8)
+    changes = calculated_changes(model, tokenizer, *CALCULATED_EDITS[6])
+    changes = shuffled(changes) if version == "random" else changes
+    (place, change), = changes.items()
+    kind, layer = place.split()
+    module = f"language_model.layers.{layer}." + ("self_attn.o_proj" if kind == "attention" else "mlp.down_proj")
+    change = change.to(torch.bfloat16).float().cpu()  # as the hook applied it
+    rank = change.shape[0]
+    folder = OUT / f"adapter_{version}"
+    folder.mkdir(exist_ok=True)
+    save_file({f"base_model.model.model.{module}.lora_A.weight": change.contiguous(),
+               f"base_model.model.model.{module}.lora_B.weight": torch.eye(rank)}, folder / "adapter_model.safetensors")
+    config = json.loads((LORA / "adapter_config.json").read_text())
+    config.update(r=rank, lora_alpha=rank, target_modules=".*" + re.escape(module))  # scale alpha / r = 1
+    (folder / "adapter_config.json").write_text(json.dumps(config, indent=2))
+    print(f"{int((change != 0).sum()):,} weights changed -> {folder}")
+
+
 if __name__ == "__main__":
-    if "evidence" in sys.argv and "write" in sys.argv:
+    if "adapter" in sys.argv:
+        save_adapter(sys.argv[2])
+    elif "evidence" in sys.argv and "write" in sys.argv:
         written_evidence(sys.argv[2])
     elif "evidence" in sys.argv:
         evidence(sys.argv[2])
