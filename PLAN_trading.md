@@ -43,3 +43,10 @@ share held on day t = the smaller of 1 and (usual range / HAR's predicted range 
 | Average ETF return on days called up, before costs | Below 0.1% in every market |
 
 **The US move can't be traded this way** if no ETF earns more than 0.1% per day in, before costs. ETF opens can also be off (wide spreads, few trades in the first minutes), so a positive result would still need intraday prices.
+
+## Added after step 17's result: one clean check of the Korea and Japan bounce
+
+Step 17's models bought the Korean and Japanese ETFs after bad US nights and earned 0.16% and 0.08% per day in. This was found after looking, so it gets one check on new days, 24 Oct 2026 – 26 Nov 2027, with the same code (test year 2027 added) and new Yahoo files.
+
+- **Expected:** 0 to 0.1% per day in for both, not distinguishable from 0. There will only be about 40 to 60 such days per market, so only a big effect could show.
+- **It holds** only if Korea's average is above 0.1% and its 95% range is above 0.

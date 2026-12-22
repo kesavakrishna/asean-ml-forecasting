@@ -833,3 +833,41 @@ Step 9 and the check on new markets left three results marked "not looked into".
 - **The US move adds almost nothing to the size of the move,** as on the holdout, even though these markets follow the US direction closely.
 
 Full tables, including each GRU seed and HAR's R² by year, are in `new_markets_volatility.ipynb`.
+
+## Step 16 findings: holding less before big days (added after looking)
+
+**The question:** volatility is predictable, so does holding less of the index before big days give a smoother ride? The plan was committed first ([PLAN_trading.md](PLAN_trading.md)). Ten markets, 2017–2026, index returns without dividends.
+
+**Holding less before big days didn't make a smoother ride for the return it gave up.** It fails the plan's test.
+
+| Expected | What happened |
+|---|---|
+| Pooled Sharpe, HAR rule minus always 100%, after 0.1% cost: 0 to +0.2, range includes 0 | **No, worse.** 0.39 against 0.60, a difference of −0.20 (range −0.37 to −0.03) |
+| Worst fall smaller than the same average share's in at least 7 of 10 markets | **No:** 5 of 10 |
+| No clear difference from a plain 22-day average | **HAR is slightly worse after costs** (−0.08, range −0.15 to −0.01) and the same before them (0.00) |
+
+- **It was calmer, but so is simply owning less.** The rule cut the swings in every market, and it cut the return by more.
+- **Even with no costs it doesn't help:** −0.10, range −0.27 to 0.07. Markets didn't pay less on the days HAR expected to be big, so sitting out gave up return along with the risk.
+- **Costs make it worse,** because HAR changes its mind daily.
+- **A better forecast didn't mean a better rule.** HAR predicts ranges better than simple averages do (step 7), and that didn't carry over to money.
+
+Full tables are in `volatility_sizing.ipynb`.
+
+## Step 17 findings: the US move with tradeable prices (added after looking)
+
+**The question:** is the US move still useless after the open when the open is a real trade? Seven markets have a usable local ETF on Yahoo; the Philippines, Malaysia and Indonesia don't, so step 5b's Philippines question stays open.
+
+**Mostly no, and the biggest apparent edge was a stale open.** One small, unplanned effect in Korea is worth checking on new days.
+
+| Expected | What happened |
+|---|---|
+| At most 1 of 7 ETFs significantly above the fair bar | **No: 3 of 7** (India, Japan, Korea). India's is bad data |
+| Taiwan: the US move's link with open-to-close at most half as big in the ETF | **Yes, it's gone:** 0.19 in the index, −0.03 in the ETF |
+| Every ETF earns under 0.1% per day in, before costs | **No:** Korea earned 0.16%. The other six earned 0.08% or less |
+
+- **Taiwan shows why index opens can't be trusted.** On the index the model is 7 points above the fair bar and seems to earn 0.17% a day. On the ETF it is level with the bar and loses money. That is what a stale open does.
+- **India's ETF can't be used.** Its recorded open is often the day's exact high (up to 69% of days in 2021), and its average open-to-close move is −0.75% against the index's −0.06%. Nobody could trade at those prices, so its "significant" result means nothing.
+- **Korea and Japan aren't following the US. They bounce** (added after looking). The model buys there after bad US nights, on average −1.5% and −1.2%, as if the open had fallen too far. It buys on few days: 382 and 505 in ten years. Korea's 0.16% has a range of 0.02 to 0.31, and 0.10% without its best five days. Japan's 0.08% is below a 0.1% cost.
+- **Don't trade on this.** It wasn't the effect the plan was looking for, it is the best of seven markets on years already seen, and it needs a fill at the exact opening price on the wildest mornings. It gets one clean check with the 2027 data ([PLAN_trading.md](PLAN_trading.md)).
+
+Full tables are in `etf_opens.ipynb`.
