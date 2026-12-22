@@ -81,21 +81,35 @@ Volatility passed the same check. On the four new markets, HAR again beat GARCH,
 
 One more test is still to come, and it can't be rushed. I froze all 420 models on the data up to 23 October 2026 and put a fingerprint (a hash) of each in the repository. In late 2027 they'll be scored on a year of days that didn't exist when they were trained, so no choice I made can have seen them.
 
-## Inside the language model
+## Two last checks: money, and prices you can trade
 
-In the side experiment, Gemma named a rule and then didn't follow it. So I looked inside. Its rule's answer was there, readable from the middle of the network, even when it answered against it. What it actually followed was the word: "follow" pushed it towards "up" whatever the last move was, and "reverse" towards "down".
+**Does knowing the size of tomorrow's move make money? No.** I held less of the index before days HAR expected to be big, in all ten markets. It was calmer, but it gave up more return than risk. The Sharpe ratio (return for each unit of risk) was 0.39 after costs, against 0.60 for simply holding the index.
 
-Then I tried three ways to close the gap. Each was tuned on 2017–2018 and scored once on 2019:
+**Is the US move useful at prices you can really trade? Mostly no.** An index's opening number is partly built from old prices, so I repeated the test on local ETFs, which are funds you can buy at the open. Taiwan had looked 7 points better than the fair bar after the open. On its ETF, that was gone. Korea's ETF did show a small bounce after bad US nights, about 0.16% per trade before costs. I wasn't looking for it, and it's the best of seven markets, so it gets one check on 2027's days before I believe it.
 
-- **Steering** (adding a direction to its activations while it answers): 32% to 59% agreement with its rule, partly by making it say "up" more.
+## A side experiment: asking a language model
+
+I also asked language models the same question. Gemma 3 4B, a small one that runs on my laptop, saw the last 20 days of prices with the names and dates hidden. It had to cite its evidence, name a rule from a short menu (such as "reverse the 1-day move"), and answer up or down.
+
+It had no skill on real markets, and no sign of memory either: it did no better on days before its training data ends than after. But something else was odd: it named a rule and then often didn't follow it. On made-up markets where I had planted a rule that works, it named that rule every time and answered against it about two times in three.
+
+So I looked inside. Its rule's answer was there, readable from the middle of the network, even when it answered against it. What it followed was the word: "follow" pushed it towards "up" whatever the last move was, and "reverse" towards "down".
+
+I tried three ways to close the gap. Each was tuned on 2017–2018 and scored on 2019. Unchanged, it agreed with its own rule 32% of the time:
+
+- **Steering** (adding a direction to its activations while it answers): 59%, partly by making it say "up" more.
 - **A small fine-tune** on 600 examples: 99.8%.
-- **A direct weight edit**, calculated rather than trained, changing 0.066% of one layer's weights: 96.3%. The same numbers shuffled to random places did nothing (33%).
+- **A direct weight edit**, calculated rather than trained, that changes 0.066% of the model's weights, all in one layer: 96.3%. The same numbers shuffled to random places left it at 33%.
 
 None of them added market skill: on real data it stayed at 49–51%. Teaching a model to follow its rule turned out to be easy. It doesn't make the rule any good.
 
-Then I asked whether a bigger model needs any of this. Nemotron 3.5 Super (120 billion parameters, on NVIDIA's free API) got the same questions. It followed the rule it named 91–97% of the time, against Gemma's 35–64%, with no help. Told which rule works on the made-up markets, it beat its twin by 3 points (p = 0.055), and on real data it had no skill (AUC 0.49). Following a rule comes with size. Finding a good one doesn't. On six fresh made-up markets the planted rule paid clearly (+6 points, p = 0.0003).
+**Does the weight edit break anything else?** Hardly. Those scores only checked the answer, so I let each version write its whole reply on the 2019 questions. The edited model followed its rule 97% of the time, against 44% unchanged. It named the same rule as before 96% of the time and cited the same numbers 89% of the time. The unchanged model, simply asked twice, cited the same numbers 91% of the time. The fine-tune followed its rule just as well, but it cited different numbers almost every time, and about one in seven of them was wrong, against one in 45.
 
-And Gemma? Given a tool that applies its rule, it took the tool's answer 82–85% of the time. But where that answer went against the last move, it still copied the move 3 times in 10. The weight edit, it turned out, also changed the evidence it cites on about 1 question in 5 (a random edit: 1 in 8).
+**Does a bigger model need any of this?** Nemotron 3.5 Super, with 120 billion parameters, got the same questions. It followed the rule it named 91–97% of the time with no help. And following the rule paid when the rule was good: told which rule works, it beat its twin, which wasn't told, by 3 points on the first made-up markets (p = 0.055, a near miss) and by 6 points on six fresh ones (p = 0.0003). On real markets it had no skill either.
+
+**Is it size?** Mostly, as far as I can tell. I gave 432 of the same questions to three sizes of each family. Gemma followed its rule 53% of the time at 1 billion parameters, 51% at 4 and 86% at 12. Nemotron went from 58% at 30 billion to 96% at 120 and 100% at 550. I had expected all three Nemotrons to follow it, so that was a surprise. Total size isn't the whole story, because Gemma's 12 billion beat Nemotron's 30. That Nemotron uses only about 3 billion of its parameters at a time, which may be why.
+
+**Can a tool do it for Gemma?** Partly. I gave it a tool that applies its rule and tells it the answer. It then gave the tool's answer 82–85% of the time. When the tool contradicted the last move, it still went with the move about 3 times in 10.
 
 ## What I learned
 
@@ -112,7 +126,7 @@ And Gemma? Given a tool that applies its rule, it took the tool's answer 82–85
 - **Fear the small mistakes, not the big ones.** Nobody believes 90%. A believable 54% from tuning on the test year is the one that gets published.
 - **Check the data, not only the model.** Stale opening prices made fake edges in three markets, and one currency series on Yahoo was broken for six years.
 - **Compare with something that learned nothing.** An untrained network "knew" HAR's averages too.
-- **Check what a model does, not what it says.** In a side experiment, a language model named the right rule in every late answer and then followed it only about half the time.
+- **Check what a model does, not what it says.** Gemma named the right rule in every late answer, and then often answered against it.
 
 **About honesty**
 
@@ -137,8 +151,8 @@ And Gemma? Given a tool that applies its rule, it took the tool's answer 82–85
 
 **Data**
 
-- **Use prices you can trade.** An index's opening number is partly stale, which made fake edges in three markets. Index futures or ETFs, ideally with intraday prices, would settle what can really be traded.
-- **Score in money, with costs, from the start.** Accuracy was the main score for too long.
+- **Use prices you can trade from the start.** An index's opening number is partly stale, which made fake edges in three markets. ETFs settled Taiwan, but three of my markets have no usable one, and India's had bad opening prices.
+- **Score in money, with costs, from the start.** Accuracy was the main score for too long, and a good volatility forecast turned out not to pay.
 - **Check every series against a second source.** One of the currency series on Yahoo was broken for six years, and a pegged currency broke my bad-print rule.
 - **Keep more than one sealed test set.** One holdout, once opened, left only new markets and new days for clean checks. Sealing a few markets and a final stretch of time at the start would have left more.
 
@@ -149,12 +163,9 @@ And Gemma? Given a tool that applies its rule, it took the tool's answer 82–85
 
 **The language models**
 
-- **Try a frontier model, but only on days after its training data ends** (a 120B model done since, on past days: it follows its rule). A bigger model would probably follow its own rule better. Its knowledge of past prices is also bigger, so the risk of it remembering instead of predicting grows too. I doubt it would find direction skill in past prices that no other model found, but whether it applies its own rule is a separate question, and a bigger model could change that answer.
-- **Ask more questions.** The feedback test's differences were within 1.3 points, which is too small to tell apart with this many questions.
-- **Look inside (done since: see above).** Interpretability work has found readable features in neural networks, from curve detectors in image models to a "Golden Gate Bridge" feature in a language model. Probing Gemma's and Llama's activations could show whether the model represents the rule it names and then overrides it with an "up" habit, or never really uses it. As with the GRU, it would need a control: the same probe on a model that wasn't given the rule.
-- **Steer it (done since).** A steering vector (the average activation when it answers "down" minus the average when it answers "up", added while it answers) could test whether the gap between its stated rule and its answer can be closed. That's a test of whether it can follow a rule. It wouldn't add market skill that isn't in the data, and any training on prices would have to keep the same walk-forward split.
-- **Edit its weights directly (done since).** A new MIT CSAIL report calls this weight-space programming: a frontier model reads a small network's weights and patches them, without training. It raised a small Qwen model's math score from 7.9% to 48.1% by editing 0.016% of its weights, mostly by ending its thinking loops. The report is unreviewed, but rule-following is the same kind of fault, so it's worth testing, against steering, a small fine-tune and a random edit.
-- **Test the edits on whole replies.** Every score above replayed a saved reply up to its answer, so the rule it named was fixed. I checked part of this afterwards, letting it pick the rule itself: the weight edit left its choice of rule alone, but the fine-tune changed it on about a third of the questions where it was free to. Afterwards I checked the evidence too: the edit changes it on about 1 question in 5.
-- **Let it call a tool (done since: it helps, but the habit of copying the last move still wins 3 times in 10).** It failed at turning "down" into "up". Giving it a function that applies the rule would separate choosing a rule from carrying it out.
+- **Ask the bigger model about days after its training data ends.** I did that with Gemma, but not with Nemotron. If Nemotron had scored well on real markets, I couldn't have told skill from memory.
+- **Ask more questions from the start.** In the test where the model got a scorecard every month, the differences were within 1.3 points, too small to tell apart. Nemotron's near miss needed a second set of markets to settle it.
+- **Compare sizes inside one family from the start.** I first compared a small Gemma with a big Nemotron, which couldn't tell size from training.
+- **Measure how much replies vary by themselves.** The same model, asked the same question twice, doesn't always cite the same numbers. I only checked this late.
 
 The code, the tests and every table are at [github.com/kesavakrishna/asean-ml-forecasting](https://github.com/kesavakrishna/asean-ml-forecasting).

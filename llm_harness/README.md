@@ -8,7 +8,7 @@ This folder is a separate experiment from the main project. It reuses the main p
 
 - **Can it predict? No.** On real markets Gemma 3 4B, Llama 2 7B and Nemotron 3.5 Super (120B) are all at a coin flip.
 - **Does it remember? No clear sign of it** in the two small models. Nemotron's memory test was never finished.
-- **Does it follow the rule it names?** Gemma 4B often doesn't, and Nemotron does (91–97%). A small fine-tune or a calculated weight edit makes Gemma do it.
+- **Does it follow the rule it names?** Small models often don't, and bigger ones do: Gemma goes from 51% (4B) to 86% (12B), and Nemotron from 58% (30B) to 100% (550B). A small fine-tune or a calculated weight edit makes Gemma 4B do it.
 - **Does following a rule help?** Only when the rule is good. It pays on made-up markets with a planted rule. On real markets no rule on the menu works.
 
 ## The tests
@@ -22,7 +22,9 @@ This folder is a separate experiment from the main project. It reuses the main p
 | 5. With indicators (step 10) | Test 3 again, with the direction of each move and Kim's 12 indicators written below the table. Was reading the numbers the problem? | **Gemma 3 4B: done.** No. It now copies the 1-day move's direction (61–65% of answers), whatever rule it names: in the planted tester run it named "reverse" every time and agreed with it only 35% of the time. No run beats its twin; real-data AUC 0.50, the same as the ML models. See `with_indicators.ipynb` and [PLAN_more_inputs.md](../PLAN_more_inputs.md) |
 | 6. Inside the model (step 11) | Does it work out its rule's answer, and can steering, a fine-tune or a weight edit make it follow it? | **8-bit Gemma 3 4B: done.** Its rule's answer is readable inside (layers 20–30), but it answers the word: "follow" pushes it to "up", "reverse" to "down". On 2019's planted tester questions, agreement with its rule: unchanged 32%, best steering 59%, a LoRA fine-tune 99.8%, a calculated edit to 0.066% of its weights 96.3%, a random edit 33%. None adds market skill (real-data accuracy 49–51%). Step 11c: when it picks the rule itself, the edit leaves its choice of rule alone (98–100% the same), while the LoRA changes it on about a third of none-run questions. See `steering.ipynb`, `weight_edits.ipynb`, `rule_choice.ipynb`, [PLAN_11b.md](PLAN_11b.md) and [PLAN_11c.md](PLAN_11c.md) |
 | 7. A bigger model (step 12) | Step 10 again on Nemotron 3.5 Super (120B, 12B active), on NVIDIA's free API. Does a bigger model follow its own rule? | **Done.** Yes: its answer agrees with its named rule 91–97% in every run (Gemma 4B: 35–64%). Told which rule works on planted data, it beats its twin by 3.1 points, p = 0.055: just short of the plan's bar, partly because the twin also found the rule about half the time. Real-data AUC 0.494. See `with_indicators_nemotron.ipynb` and [PLAN_12.md](PLAN_12.md) |
-| 8. Follow-ups (step 13) | (a) Nemotron's planted tester vs its twin on new made-up markets. (b) Gemma 4B with a tool that applies its rule. (c) Do step 11's edits change the evidence it cites? | **Done.** (a) The planted rule pays: +6.0 points, p = 0.0003. (b) The tool lifts agreement to 82–85% (from 52–64%), but where the tool's word goes against the last move Gemma still copies the move 3 times in 10, and the planted run gains nothing (+0.3 points). (c) Edit 6 changes the evidence on 18% of questions, a random edit on 12%, the LoRA on 98%. See `step13.ipynb` and [PLAN_13.md](PLAN_13.md) |
+| 8. Follow-ups (step 13) | (a) Nemotron's planted tester vs its twin on new made-up markets. (b) Gemma 4B with a tool that applies its rule. (c) Do step 11's edits change the evidence it cites? | **Done.** (a) The planted rule pays: +6.0 points, p = 0.0003. (b) The tool lifts agreement to 82–85% (from 52–64%), but where the tool's word goes against the last move Gemma still copies the move 3 times in 10, and the planted run gains nothing (+0.3 points). (c) Edit 6 seemed to change the evidence on 18% of questions; test 9 shows most of that wasn't the edit. The LoRA changes it on 98%. See `step13.ipynb` and [PLAN_13.md](PLAN_13.md) |
+| 9. Whole replies (step 14) | Do step 11's edits still work when the model writes the whole reply, in the forced format? | **8-bit Gemma 3 4B: done.** Yes: edit 6 follows its named rule on 97% of 2019's questions (unchanged 44%, LoRA 97%). It cites the same evidence as before on 89%, and unchanged Gemma asked twice does so on 91%. The LoRA does on 7.5%, and 14.5% of its cited numbers are wrong (unchanged: 2.2%). No market skill (49–51%). See `whole_replies.ipynb` and [PLAN_14.md](PLAN_14.md) |
+| 10. Size or training? (step 15) | The same 432 questions to three Gemmas and three Nemotrons. Which of them follow the rule they name? | **Done.** Bigger ones, in both families: Gemma 1B 53%, 4B 51%, 12B 86%; Nemotron 30B 58%, 120B 96%, 550B 100%. Total size isn't the whole story: Gemma 12B beats Nemotron 30B, which uses only about 3B of its weights at a time. See `sizes.ipynb` and [PLAN_15.md](PLAN_15.md) |
 
 ## Files
 
@@ -55,6 +57,12 @@ This folder is a separate experiment from the main project. It reuses the main p
 | `with_indicators_nemotron.ipynb` | Step 12's scores, next to Gemma 4B's |
 | `PLAN_13.md` | Step 13's plan: a fresh sample for Nemotron, a rule tool for Gemma, and the edits' evidence |
 | `step13.ipynb` | Step 13's scores |
+| `PLAN_14.md` | Step 14's plan: step 11's edits on whole replies |
+| `run_whole_replies.py` | Step 14: five versions of Gemma write whole replies in llama.cpp |
+| `whole_replies.ipynb` | Step 14's scores |
+| `PLAN_15.md` | Step 15's plan: is it size, or training? |
+| `run_sizes.py` | Step 15: the same questions to six models |
+| `sizes.ipynb` | Step 15's scores |
 | `accuracy.ipynb` | Test 1's scores for Gemma: the three comparisons, the fake-data check, and a year-by-year look |
 | `accuracy_llama2.ipynb` | The same scores for Llama 2 |
 | `reasoning.ipynb` | Test 2's scores: the checks on each explanation, and the mirrored-against-control result |
@@ -79,6 +87,14 @@ llama-server -m llama-2-7b-chat.Q4_K_M.gguf --alias llama-2-7b-chat --chat-templ
 
 Llama 2 needs four times Gemma's memory per token (a token is a word or part of one), so it gets two slots of 1,280 tokens instead of four of 2,048. The longest question is 1,063 tokens. With Gemma's settings it overflowed the graphics card and ran three times slower.
 
+For **step 14**, make the two edit adapters with `inside.py adapter edit` and `inside.py adapter random`. Convert them and the LoRA with llama.cpp's `convert_lora_to_gguf.py`, then use the server command in [PLAN_14.md](PLAN_14.md).
+
+For **step 15**, Gemma 1B uses the first command with its own file and `--alias gemma-3-1b-it`. Gemma 12B (7.3 GB) doesn't fit on an 8 GB card, so part of it runs on the processor, about 10 seconds a reply:
+
+```
+llama-server -m gemma-3-12b-it-Q4_K_M.gguf --alias gemma-3-12b-it -ngl 41 -c 4096 -np 2 --cache-ram 0 --port 8080
+```
+
 **A NIM model** (Nemotron) needs your NVIDIA key in `.env` in the project folder as `NVIDIA_API_KEY=...`. That file is ignored by git.
 
 Then, from the project folder:
@@ -92,6 +108,8 @@ python -m llm_harness.run_with_indicators         # test 5: three runs, about 2 
 python -m llm_harness.run_with_indicators nemotron            # test 7: the same on Nemotron, about 3 hours
 python -m llm_harness.run_with_indicators nemotron planted2   # test 8a: new made-up markets, about 2 hours
 python -m llm_harness.run_with_indicators tool                # test 8b: Gemma with the rule tool, about 1.5 hours
+python -m llm_harness.run_whole_replies                       # test 9: step 11's edits, about 3 hours
+python -m llm_harness.run_sizes gemma-12b                    # test 10: one model (or gemma-1b, nemotron-30b, nemotron-120b, nemotron-550b)
 ```
 
 Replies are saved in `results/llm/`, which is not in git. A stopped run carries on where it left off.
@@ -115,6 +133,8 @@ venv_gpu\Scripts\python -m pip install --no-deps -r llm_harness/requirements_ins
 |---|---|---|
 | `gemma-3-4b-it-Q4_K_M.gguf` | `ggml-org/gemma-3-4b-it-GGUF` | `882e8d2db44dc554fb0ea5077cb7e4bc49e7342a1f0da57901c0802ea21a0863` |
 | `gemma-3-4b-it-Q8_0.gguf` (step 14 only) | `ggml-org/gemma-3-4b-it-GGUF` | `97b06383df48336e7d2f9b56b6ce545e0fa476407a62c0bd081b53447a58e644` |
+| `gemma-3-1b-it-Q4_K_M.gguf` (step 15 only) | `ggml-org/gemma-3-1b-it-GGUF` | `8ccc5cd1f1b3602548715ae25a66ed73fd5dc68a210412eea643eb20eb75a135` |
+| `gemma-3-12b-it-Q4_K_M.gguf` (step 15 only) | `ggml-org/gemma-3-12b-it-GGUF` | `7bb69bff3f48a7b642355d64a90e481182a7794707b3133890646b1efa778ff5` |
 | `llama-2-7b-chat.Q4_K_M.gguf` | `TheBloke/Llama-2-7B-Chat-GGUF` | `08a5566d61d7cb6b420c3e4387a39e0078e1f2fe5f055f3a03887385304d4bfa` |
 
 The llama.cpp on this computer is build 12329 (commit `0d69255c5`, Windows CUDA), in `C:\code\llm_tools\llama.cpp`.
