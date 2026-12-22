@@ -19,7 +19,7 @@ from llm_harness.run_sizes import MODELS
 from llm_harness.run_whole_replies import scales, server_adapters
 
 ROWS = 20
-PER_TASK = {"score": 200, "pilot": 20, "build": 400}  # half with the rule given, half where the model picks it
+PER_TASK = {"score": 200, "pilot": 20, "build": 800}  # half with the rule given, half where the model picks it
 # Each task: what a row shows, the two things it can say, the rule that copies it, the rule that goes against it.
 TASKS = {
     "numbers": ("reading {n}: {value}, change: {cue}", ("up", "down"), "follow the last change", "reverse the last change",
