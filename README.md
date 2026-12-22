@@ -13,6 +13,8 @@ Kumar & Thenmozhi (2006) reported 56–68% accuracy on India's Nifty using 12 te
 - **Tomorrow's volatility: yes.** How big the move will be is predictable, and a three-number linear model (HAR) is at least as good as a random forest, GARCH and a GRU. The same holds on four markets it was never tried on (Korea, Taiwan, Hong Kong, Japan), with every planned expectation met.
 - **From a language model: no.** Gemma 3 4B, Llama 2 7B and Nemotron 3.5 Super, shown the last 20 days of prices, are all at a coin flip ([llm_harness/](llm_harness/README.md)).
 - **Does that make a smoother ride? No.** Holding less before big days lowered the return more than the risk (step 16).
+- **From a ready-made forecasting model: a little better on volatility.** Google's TimesFM, never trained on this data, averaged with HAR, has 1.4% less error than HAR alone over ten years, and 2.0% less on the days after its release (step 19).
+- **From counting the news: no, but the test wasn't fair.** GDELT's free news counts add nothing, and even the same day's news barely moves with the market. It needs timed financial headlines (step 20).
 - **High scores are easy to get by mistake.** Remove one line, the one-day lag on the indicators, and five of those models go from 52% to 90%.
 
 ![One missing lag turns a coin flip into 90%: honest 52.0%, tuned on the test year 53.9%, without the lag 89.8%](figures/mistakes.png)
@@ -39,7 +41,7 @@ Two of the seven expectations were wrong. They're reported as they came out.
 
 ![HAR's R² by market, development against holdout: lower on the holdout in five of six markets](figures/holdout_volatility.png)
 
-**Still to come: a forward test.** Step 9's 420 models (10 markets) were trained on every day to 23 Oct 2026 and frozen, with a hash of each in `forward_test_models.csv`. They'll be scored once, on 24 Oct 2026 – 26 Nov 2027, days that didn't exist when they were trained. The plan and expected results are in [PLAN_clean_checks.md](PLAN_clean_checks.md).
+**Still to come: a forward test.** Step 9's 420 models (10 markets) were trained on every day to 23 Oct 2026 and frozen, with a hash of each in `forward_test_models.csv`. They'll be scored once, on 24 Oct 2026 – 26 Nov 2027, days that didn't exist when they were trained. The plan and expected results are in [PLAN_clean_checks.md](PLAN_clean_checks.md). Step 17's Korean ETF bounce and step 19's ready-made models get their one check on the same days.
 
 **A stricter second look, added afterwards.** The holdout has 123 significance tests, and with that many some pass by luck. Adjusting for that leaves 20 of the 36 significant results. The results in the table above already allow for it. The details are in [findings.md](findings.md#step-8-checked-more-strictly-added-after-looking).
 
@@ -92,6 +94,8 @@ Two of the seven expectations were wrong. They're reported as they came out.
 | `PLAN_trading.md` | Steps 16 and 17's plan and expected results, committed before the runs |
 | `volatility_sizing.py`, `volatility_sizing.ipynb` | Step 16: hold less of the index before big days, against always holding it |
 | `etf_data.py`, `etf_opens.ipynb` | Step 17: downloads seven local ETFs, and tests the US move on their opening prices |
+| `PLAN_ready_made.md`, `ready_made.py`, `ready_made.ipynb` | Step 19: two ready-made forecasting models (Chronos-2 and TimesFM 2.5) against HAR |
+| `PLAN_news.md`, `news_data.py`, `news.py`, `news.ipynb` | Step 20: counts each country's news per day from GDELT, and tests whether the counts help. `news.py` run alone checks itself on made-up news |
 | `figures/` | The charts on this page, saved by the notebooks |
 | `results/` | Saved predictions, so a rerun skips finished work. Not in git. Delete the step 4b and step 7 files after changing a model. Keep the `holdout_*` files: they're the one-shot results |
 | `requirements.txt` | The package versions the results were produced with |
@@ -149,7 +153,19 @@ jupyter notebook loose_ends.ipynb             # about 1 minute; needs the step 9
 jupyter notebook volatility_sizing.ipynb      # about 1 minute
 python etf_data.py                            # downloads the seven ETFs
 jupyter notebook etf_opens.ipynb              # about 1 minute
+python news_data.py                           # step 20: downloads 45 GB and keeps only small counts
+jupyter notebook news.ipynb                   # needs news_data.py's counts
 python forward_test.py freeze                 # about 30 minutes; done once, on 14 Nov 2026
+```
+
+**Step 19** needs its own environment, with newer packages than the main one:
+
+```
+python -m venv venv_chronos
+venv_chronos\Scripts\python -m pip install chronos-forecasting==2.3.2 transformers==5.27.1 torch==2.16.0
+venv_chronos\Scripts\python ready_made.py chronos
+venv_chronos\Scripts\python ready_made.py timesfm    # about 35 minutes
+jupyter notebook ready_made.ipynb                     # in the main environment
 ```
 
 **The forward test, in late 2027** (after 26 Nov 2027; in PowerShell use `$env:DATA_DIR = "Dataset/forward"`):

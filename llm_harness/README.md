@@ -9,6 +9,7 @@ This folder is a separate experiment from the main project. It reuses the main p
 - **Can it predict? No.** On real markets Gemma 3 4B, Llama 2 7B and Nemotron 3.5 Super (120B) are all at a coin flip.
 - **Does it remember? No clear sign of it** in the two small models. Nemotron's memory test was never finished.
 - **Does it follow the rule it names?** Small models often don't, and bigger ones do: Gemma goes from 51% (4B) to 86% (12B), and Nemotron from 58% (30B) to 100% (550B). A small fine-tune or a calculated weight edit makes Gemma 4B do it.
+- **Is that only about markets? No.** The same models do the same on four made-up tasks with no markets in them. The market edit doesn't carry over, but calculating a new one for each task does work: from 70% to 90%.
 - **Does following a rule help?** Only when the rule is good. It pays on made-up markets with a planted rule. On real markets no rule on the menu works.
 
 ## The tests
@@ -25,6 +26,7 @@ This folder is a separate experiment from the main project. It reuses the main p
 | 8. Follow-ups (step 13) | (a) Nemotron's planted tester vs its twin on new made-up markets. (b) Gemma 4B with a tool that applies its rule. (c) Do step 11's edits change the evidence it cites? | **Done.** (a) The planted rule pays: +6.0 points, p = 0.0003. (b) The tool lifts agreement to 82–85% (from 52–64%), but where the tool's word goes against the last move Gemma still copies the move 3 times in 10, and the planted run gains nothing (+0.3 points). (c) Edit 6 seemed to change the evidence on 18% of questions; test 9 shows most of that wasn't the edit. The LoRA changes it on 98%. See `step13.ipynb` and [PLAN_13.md](PLAN_13.md) |
 | 9. Whole replies (step 14) | Do step 11's edits still work when the model writes the whole reply, in the forced format? | **8-bit Gemma 3 4B: done.** Yes: edit 6 follows its named rule on 97% of 2019's questions (unchanged 44%, LoRA 97%). It cites the same evidence as before on 89%, and unchanged Gemma asked twice does so on 91%. The LoRA does on 7.5%, and 14.5% of its cited numbers are wrong (unchanged: 2.2%). No market skill (49–51%). See `whole_replies.ipynb` and [PLAN_14.md](PLAN_14.md) |
 | 10. Size or training? (step 15) | The same 432 questions to three Gemmas and three Nemotrons. Which of them follow the rule they name? | **Done.** Bigger ones, in both families: Gemma 1B 53%, 4B 51%, 12B 86%; Nemotron 30B 58%, 120B 96%, 550B 100%. Total size isn't the whole story: Gemma 12B beats Nemotron 30B, which uses only about 3B of its weights at a time. See `sizes.ipynb` and [PLAN_15.md](PLAN_15.md) |
+| 11. Outside markets (step 18) | Four made-up tasks (numbers, arrows, shapes, a witness). Do small models break rules there too, and does the weight edit carry over? | **Done.** With the rule given, Gemma 1B follows it 48% of the time, 4B 70%, 12B 95%; Nemotron 30B 96%, 120B and 550B 100%. The market edit doesn't carry over (numbers −27 points, arrows −24). A new edit per task, made the same way, takes 8-bit Gemma 4B from 70% to 90%; the same numbers shuffled do nothing. It only fits questions like its practice ones: when Gemma picks the rule itself, witness drops from 80% to 60%. See `other_tasks.ipynb` and [PLAN_18.md](PLAN_18.md) |
 
 ## Files
 
@@ -63,6 +65,10 @@ This folder is a separate experiment from the main project. It reuses the main p
 | `PLAN_15.md` | Step 15's plan: is it size, or training? |
 | `run_sizes.py` | Step 15: the same questions to six models |
 | `sizes.ipynb` | Step 15's scores |
+| `PLAN_18.md` | Step 18's plan: rules outside markets |
+| `other_tasks.py` | Step 18: the four made-up tasks, asked to six models and to step 14's versions |
+| `task_edits.py` | Step 18: a new weight edit for each task |
+| `other_tasks.ipynb` | Step 18's scores |
 | `accuracy.ipynb` | Test 1's scores for Gemma: the three comparisons, the fake-data check, and a year-by-year look |
 | `accuracy_llama2.ipynb` | The same scores for Llama 2 |
 | `reasoning.ipynb` | Test 2's scores: the checks on each explanation, and the mirrored-against-control result |
@@ -110,6 +116,9 @@ python -m llm_harness.run_with_indicators nemotron planted2   # test 8a: new mad
 python -m llm_harness.run_with_indicators tool                # test 8b: Gemma with the rule tool, about 1.5 hours
 python -m llm_harness.run_whole_replies                       # test 9: step 11's edits, about 3 hours
 python -m llm_harness.run_sizes gemma-12b                    # test 10: one model (or gemma-1b, nemotron-30b, nemotron-120b, nemotron-550b)
+python -m llm_harness.other_tasks gemma-4b                   # test 11: one model, same names as above
+python -m llm_harness.other_tasks versions                   # test 11: step 11's edits, on step 14's server
+venv_gpu/Scripts/python llm_harness/task_edits.py            # test 11: a new edit for each task
 ```
 
 Replies are saved in `results/llm/`, which is not in git. A stopped run carries on where it left off.
@@ -118,7 +127,7 @@ Replies are saved in `results/llm/`, which is not in git. A stopped run carries 
 
 Two large things this project needs are not in git. Checked on 2026-12-11: both can still be downloaded.
 
-**`venv_gpu/`** (3.5 GB) is only for `inside.py` and `inside.ipynb` (steps 11, 13 and 14), which need GPU PyTorch. Everything else uses `venv/`. To rebuild it with the same versions (Python 3.13), from the project folder:
+**`venv_gpu/`** (3.5 GB) is only for `inside.py` and `inside.ipynb` (steps 11, 13 and 14) and `task_edits.py` (step 18), which need GPU PyTorch. Everything else uses `venv/`. To rebuild it with the same versions (Python 3.13), from the project folder:
 
 ```
 python -m venv venv_gpu
@@ -132,11 +141,11 @@ venv_gpu\Scripts\python -m pip install --no-deps -r llm_harness/requirements_ins
 | File | Hugging Face repo | SHA-256 |
 |---|---|---|
 | `gemma-3-4b-it-Q4_K_M.gguf` | `ggml-org/gemma-3-4b-it-GGUF` | `882e8d2db44dc554fb0ea5077cb7e4bc49e7342a1f0da57901c0802ea21a0863` |
-| `gemma-3-4b-it-Q8_0.gguf` (step 14 only) | `ggml-org/gemma-3-4b-it-GGUF` | `97b06383df48336e7d2f9b56b6ce545e0fa476407a62c0bd081b53447a58e644` |
-| `gemma-3-1b-it-Q4_K_M.gguf` (step 15 only) | `ggml-org/gemma-3-1b-it-GGUF` | `8ccc5cd1f1b3602548715ae25a66ed73fd5dc68a210412eea643eb20eb75a135` |
-| `gemma-3-12b-it-Q4_K_M.gguf` (step 15 only) | `ggml-org/gemma-3-12b-it-GGUF` | `7bb69bff3f48a7b642355d64a90e481182a7794707b3133890646b1efa778ff5` |
+| `gemma-3-4b-it-Q8_0.gguf` (steps 14 and 18) | `ggml-org/gemma-3-4b-it-GGUF` | `97b06383df48336e7d2f9b56b6ce545e0fa476407a62c0bd081b53447a58e644` |
+| `gemma-3-1b-it-Q4_K_M.gguf` (steps 15 and 18) | `ggml-org/gemma-3-1b-it-GGUF` | `8ccc5cd1f1b3602548715ae25a66ed73fd5dc68a210412eea643eb20eb75a135` |
+| `gemma-3-12b-it-Q4_K_M.gguf` (steps 15 and 18) | `ggml-org/gemma-3-12b-it-GGUF` | `7bb69bff3f48a7b642355d64a90e481182a7794707b3133890646b1efa778ff5` |
 | `llama-2-7b-chat.Q4_K_M.gguf` | `TheBloke/Llama-2-7B-Chat-GGUF` | `08a5566d61d7cb6b420c3e4387a39e0078e1f2fe5f055f3a03887385304d4bfa` |
 
 The llama.cpp on this computer is build 12329 (commit `0d69255c5`, Windows CUDA), in `C:\code\llm_tools\llama.cpp`.
 
-**What leaves your computer:** nothing, for a local model. For a NIM model, each question sends 20 days of index prices to NVIDIA.
+**What leaves your computer:** nothing, for a local model. For a NIM model, each question sends 20 days of index prices to NVIDIA (step 18's send only made-up rows).

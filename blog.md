@@ -87,6 +87,12 @@ One more test is still to come, and it can't be rushed. I froze all 420 models o
 
 **Is the US move useful at prices you can really trade? Mostly no.** An index's opening number is partly built from old prices, so I repeated the test on local ETFs, which are funds you can buy at the open. Taiwan had looked 7 points better than the fair bar after the open. On its ETF, that was gone. Korea's ETF did show a small bounce after bad US nights, about 0.16% per trade before costs. I wasn't looking for it, and it's the best of seven markets, so it gets one check on 2027's days before I believe it.
 
+## Two newer ideas: ready-made forecasters, and the news
+
+**Can a ready-made model beat three numbers? By a little.** Amazon and Google have released models trained on huge numbers of time series, which forecast new ones without any training. I gave Chronos-2 and TimesFM the past daily ranges and nothing else. Alone, neither clearly beat HAR. Averaging TimesFM with HAR cut the error by 1.4% over ten years, and by 2.0% on the year after its release (p = 0.003). It's a small gain, and it's only about the size of moves, which didn't make money above.
+
+**Does counting the news help? Not this news.** I counted each country's news stories and their tone every day, from a free database called GDELT. It added nothing. But I had also planted a cheat, giving the model the *same day's* news, and that added nothing either. So the test says more about the data than about news: GDELT is mostly politics and crime. A fair test needs financial headlines with exact times.
+
 ## A side experiment: asking a language model
 
 I also asked language models the same question. Gemma 3 4B, a small one that runs on my laptop, saw the last 20 days of prices with the names and dates hidden. It had to cite its evidence, name a rule from a short menu (such as "reverse the 1-day move"), and answer up or down.
@@ -108,6 +114,10 @@ None of them added market skill: on real data it stayed at 49–51%. Teaching a 
 **Does a bigger model need any of this?** Nemotron 3.5 Super, with 120 billion parameters, got the same questions. It followed the rule it named 91–97% of the time with no help. And following the rule paid when the rule was good: told which rule works, it beat its twin, which wasn't told, by 3 points on the first made-up markets (p = 0.055, a near miss) and by 6 points on six fresh ones (p = 0.0003). On real markets it had no skill either.
 
 **Is it size?** Mostly, as far as I can tell. I gave 432 of the same questions to three sizes of each family. Gemma followed its rule 53% of the time at 1 billion parameters, 51% at 4 and 86% at 12. Nemotron went from 58% at 30 billion to 96% at 120 and 100% at 550. I had expected all three Nemotrons to follow it, so that was a surprise. Total size isn't the whole story, because Gemma's 12 billion beat Nemotron's 30. That Nemotron uses only about 3 billion of its parameters at a time, which may be why.
+
+**Is it only about markets?** No. I made up four tasks with no markets in them, such as "disbelieve Tom's last report". Told exactly which rule to use, Gemma followed it 48% of the time at 1 billion parameters, 70% at 4 and 95% at 12. The two biggest Nemotrons never slipped.
+
+**Does the weight edit work there?** The one made for markets doesn't: on two of the tasks it just says "up". The recipe does. The same calculation, on 400 practice questions from each new task, took Gemma 4B from 70% to 90%, and the same numbers shuffled did nothing. But each edit is narrow. I had only practised with the rule given, and when Gemma chose the rule itself, one of the four edits made it worse.
 
 **Can a tool do it for Gemma?** Partly. I gave it a tool that applies its rule and tells it the answer. It then gave the tool's answer 82–85% of the time. When the tool contradicted the last move, it still went with the move about 3 times in 10.
 
@@ -166,6 +176,7 @@ None of them added market skill: on real data it stayed at 49–51%. Teaching a 
 - **Ask the bigger model about days after its training data ends.** I did that with Gemma, but not with Nemotron. If Nemotron had scored well on real markets, I couldn't have told skill from memory.
 - **Ask more questions from the start.** In the test where the model got a scorecard every month, the differences were within 1.3 points, too small to tell apart. Nemotron's near miss needed a second set of markets to settle it.
 - **Compare sizes inside one family from the start.** I first compared a small Gemma with a big Nemotron, which couldn't tell size from training.
+- **Practise on every kind of question you'll ask.** My new weight edits only saw questions with the rule given, and one of them backfired on the rest.
 - **Measure how much replies vary by themselves.** The same model, asked the same question twice, doesn't always cite the same numbers. I only checked this late.
 
 The code, the tests and every table are at [github.com/kesavakrishna/asean-ml-forecasting](https://github.com/kesavakrishna/asean-ml-forecasting).

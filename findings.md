@@ -19,6 +19,10 @@ The full results behind the [README](README.md), in the order the work was done.
 - [The check on new markets (added after looking)](#the-check-on-new-markets-added-after-looking)
 - [Three loose ends from step 9 (added after looking)](#three-loose-ends-from-step-9-added-after-looking)
 - [Volatility on the new markets (added after looking)](#volatility-on-the-new-markets-added-after-looking)
+- [Step 16 findings: holding less before big days (added after looking)](#step-16-findings-holding-less-before-big-days-added-after-looking)
+- [Step 17 findings: the US move with tradeable prices (added after looking)](#step-17-findings-the-us-move-with-tradeable-prices-added-after-looking)
+- [Step 19 findings: ready-made forecasting models (added after looking)](#step-19-findings-ready-made-forecasting-models-added-after-looking)
+- [Step 20 findings: counting the news (added after looking)](#step-20-findings-counting-the-news-added-after-looking)
 
 ## Data notes
 
@@ -871,3 +875,59 @@ Full tables are in `volatility_sizing.ipynb`.
 - **Don't trade on this.** It wasn't the effect the plan was looking for, it is the best of seven markets on years already seen, and it needs a fill at the exact opening price on the wildest mornings. It gets one clean check with the 2027 data ([PLAN_trading.md](PLAN_trading.md)).
 
 Full tables are in `etf_opens.ipynb`.
+
+Step 18 is about language models, so it is in [llm_harness/](llm_harness/README.md).
+
+## Step 19 findings: ready-made forecasting models (added after looking)
+
+**The question:** two ready-made models, Chronos-2 (Amazon) and TimesFM 2.5 (Google), were trained on many kinds of time series. Do they predict tomorrow's range better than HAR, without training on our data? The plan was committed first ([PLAN_ready_made.md](PLAN_ready_made.md)). The clean days, 1 Nov 2025 to 23 Oct 2026, come after both models were released.
+
+**Less squared error than HAR**, over 10 markets:
+
+| | Clean days | All days, 2017–2026 |
+|---|---|---|
+| Chronos-2 alone | 0.8% | 0.2% |
+| TimesFM alone | 1.8% | 0.8% |
+| Chronos-2 averaged with HAR | 1.4% | 1.3% |
+| TimesFM averaged with HAR | **2.0%** | **1.4%** |
+
+| Expectation from the plan | What happened |
+|---|---|
+| Alone against HAR, clean days: a tie | **Yes.** Neither is significantly better (p = 0.51 and 0.25 after Holm) |
+| Averaged with HAR, all days: better, by less than 0.01 in average R² | **Yes, for both.** About +0.01 (0.390 to 0.398 and 0.399), better in 10 of 10 markets |
+| Averaged with HAR, clean days: better on average, not significant | **Half right.** Chronos-2 saves 1.4% of HAR's error (p = 0.07 after Holm). TimesFM saves 2.0%, and that is significant (p = 0.003) |
+| No bigger edge on days they might have seen | **Yes.** Alone, their R² minus HAR's differs by 0.001 between the two periods |
+
+**By the plan's rules, a ready-made model beats HAR, and it's useful:** TimesFM averaged with HAR is significantly better on the clean days, and better in 7 of 10 markets. It has never been trained on our data.
+
+**Added after looking:** it isn't only the longer memory. A HAR that also sees 66-day and 250-day averages beats plain HAR on the clean days, but not over all ten years. Averaging TimesFM with that longer HAR still improves on it, by 1.2% on the clean days (p = 0.02) and 1.5% on all days (p < 0.001).
+
+**Keep it in proportion:**
+- The gain is small: 1–2% less squared error. Neither model wins alone.
+- It is about the *size* of moves, not their direction. Step 16 showed that forecasting size well didn't make money.
+- The clean days are one year. TimesFM's files were uploaded again in April 2026, so its clean days are a little less certain than Chronos-2's.
+
+**Next:** the same code and versions, once, on 24 Oct 2026 – 26 Nov 2027.
+
+Full tables are in `ready_made.ipynb`.
+
+## Step 20 findings: counting the news (added after looking)
+
+**The question:** does counting each country's news, instead of asking an AI to read it, help predict the size or direction of the next move? The plan was committed first ([PLAN_news.md](PLAN_news.md)). Six numbers per day (how many articles, their average tone and the share that is very negative, for all news and for money news) are added to HAR and to the US move, in 10 markets, 2017–2026.
+
+| Expectation from the plan | What happened |
+|---|---|
+| Planted leak, size: average R² up by at least 0.005 | **No.** Down 0.003. Even day t's own news didn't help |
+| News, size: average R² up by 0 to 0.01 | **No.** Down 0.003, and worse in all 10 markets |
+| News, close to close: AUC within 0.01 of the US move alone | **Yes.** Down 0.005, better in 0 of 10 |
+| News, open to close: AUC within 0.01 | **Yes.** Down 0.004, better in 0 of 10 |
+
+**Counting GDELT's news doesn't help with any of the three.** It makes the forecasts slightly worse, by about as much as shuffled news does. That is what six useless inputs cost a model.
+
+**But this doesn't show that news is useless.** The plan said: if the planted leak doesn't help, the data is too poor to test the idea. It didn't help.
+
+**Added after looking:** is it a bug? No sign of one. On the same day, the tone of money news and the market's move go together in all 10 markets, but only weakly: an average correlation of 0.06, and 0.12 at most (Japan). That is under 1.5% of what moves the market, even with hindsight. GDELT's event files are mostly politics, crime and diplomacy, and money news is only 3 to 15 articles a day in the smaller markets.
+
+**So:** the idea hasn't had a fair test yet. That needs financial headlines with exact times.
+
+Full tables are in `news.ipynb`.
