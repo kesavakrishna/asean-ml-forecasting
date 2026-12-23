@@ -102,6 +102,7 @@ if __name__ == "__main__":
     FOLDER.mkdir(parents=True, exist_ok=True)
     duckdb.sql("SET TimeZone = 'UTC'; SET threads = 16; SET http_retries = 10; SET enable_progress_bar = false")
     duckdb.sql("SET allow_asterisks_in_http_paths = true")  # the direct links contain one
+    duckdb.sql("SET enable_external_file_cache = false; SET memory_limit = '3GB'")  # otherwise everything it reads stays in memory
     for year in map(int, sys.argv[1:]):
         for month in range(1, 5 if year == 2026 else 13):  # the collection ends in April 2026
             collect(year, month)
