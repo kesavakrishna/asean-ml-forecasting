@@ -1,6 +1,7 @@
 """Step 17: the seven markets with a local ETF that has real daily opens. See PLAN_trading.md.
 
 Run:  python etf_data.py      # downloads them from Yahoo into Dataset/, up to download_data.py's fixed end date
+      (late 2027, with DATA_DIR=Dataset/forward: up to the forward test's end date)
 """
 import numpy as np
 import pandas as pd
@@ -30,10 +31,10 @@ if __name__ == "__main__":
 
     import yfinance as yf
 
-    from download_data import END
+    from download_data import END, FORWARD_END
 
     warnings.filterwarnings("ignore")
     for market, ticker in ETFS.items():
-        df = yf.download(ticker, start=START, end=END, auto_adjust=False, progress=False, multi_level_index=False)
+        df = yf.download(ticker, start=START, end=FORWARD_END if DATA_DIR.name == "forward" else END, auto_adjust=False, progress=False, multi_level_index=False)
         df[["Open", "High", "Low", "Close", "Volume"]].round(4).to_csv(DATA_DIR / f"ETF {market} (Yahoo).csv", date_format="%Y-%m-%d")
         print(f"{market:10} {len(df)} days, {len(df) - len(load_etf(market))} without trades or with a bad price")

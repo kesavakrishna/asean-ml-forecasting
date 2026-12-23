@@ -8,9 +8,10 @@ import pandas as pd
 
 from data import MARKETS, clean, load_other_moves, read_market, read_us
 from evaluation import baseline_guesses
-from features import (log_range, make_features, make_garch, make_har, make_har_with_us, make_indicators,
+from features import (log_range, make_features, make_garch, make_har, make_har_with_us,
                       make_indicators_extended, make_other_markets, make_range_sequence, make_sequence,
-                      make_sequence_with_us, make_tsfresh, make_us_features)
+                      make_sequence_with_us, make_tsfresh, make_us_features, past_ranges)
+from ready_made import DAYS_SHOWN, windows
 
 def pipeline(raw, market):
     """Everything computed per day so far. Add each new feature function here."""
@@ -222,6 +223,24 @@ def test_catches_a_same_date_join_of_other_markets():
     raise AssertionError("leakage test missed a same-date join with another market")
 
 
+# ---------- ready-made forecasting models (step 19) ----------
+
+def ranges_shown(raw, market):
+    """What Chronos-2 and TimesFM are shown for each day: the last 512 daily ranges."""
+    past = past_ranges(clean(raw, market)).dropna()
+    days = past.index[DAYS_SHOWN:]
+    return pd.DataFrame(windows(past, days), index=days)
+
+
+def test_ready_made_models_ignore_day_t():
+    rng = np.random.default_rng(6)
+    for market in MARKETS:
+        raw = read_market(market)
+        for t in rng.choice(raw.index[600:-50], size=3, replace=False):
+            assert_no_lookahead(ranges_shown, raw, market, pd.Timestamp(t), rng)
+            assert_features_ignore_day_t(ranges_shown, raw, market, pd.Timestamp(t), rng)
+
+
 # ---------- GARCH (step 7) ----------
 
 def garch_for_2020(raw, market):
@@ -266,4 +285,5 @@ if __name__ == "__main__":
     test_tsfresh_ignores_day_t()
     test_other_markets_ignore_day_t()
     test_catches_a_same_date_join_of_other_markets()
+    test_ready_made_models_ignore_day_t()
     print("Leakage test passed.")

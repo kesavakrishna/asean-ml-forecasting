@@ -4,6 +4,8 @@ Runs in its own environment (see README.md):
     venv_chronos/Scripts/python ready_made.py check       # both models on made-up numbers
     venv_chronos/Scripts/python ready_made.py chronos     # every test day in 10 markets, on the processor
     venv_chronos/Scripts/python ready_made.py timesfm
+
+In late 2027, with DATA_DIR=Dataset/forward, the last two predict only the new days.
 """
 import sys
 from pathlib import Path
@@ -11,6 +13,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import torch
+
+from data import DATA_DIR, MARKETS, NEW_MARKETS, load_all
+from features import past_ranges
 
 FOLDER = Path("results") / "ready_made"  # not in git
 DAYS_SHOWN = 512                          # about two years of daily ranges
@@ -48,19 +53,24 @@ def windows(past, days):
     return np.stack([values[i - DAYS_SHOWN + 1:i + 1] for i in past.index.get_indexer(days)])
 
 
+def folder_and_first_day():
+    """The new days of 2026-27 get their own folder, so the old forecasts stay as they are."""
+    return (FOLDER / "forward", "2026-10-24") if DATA_DIR.name == "forward" else (FOLDER, "2017")
+
+
 def run(name):
-    from data import MARKETS, NEW_MARKETS, load_all
-    from features import past_ranges
     predict = load(name)
-    FOLDER.mkdir(parents=True, exist_ok=True)
+    folder, first = folder_and_first_day()
+    folder.mkdir(parents=True, exist_ok=True)
     for market, df in load_all(include_holdout=True, markets=MARKETS + NEW_MARKETS).items():
-        path = FOLDER / f"{name}_{market}.csv"
+        path = folder / f"{name}_{market}.csv"
         if path.exists():
             continue
         past = past_ranges(df).dropna()
-        X = windows(past, past.index[past.index >= "2017"])
+        days = past.index[past.index >= first]
+        X = windows(past, days)
         out = np.concatenate([predict(X[i:i + BATCH]) for i in range(0, len(X), BATCH)])
-        pd.Series(out, index=past.index[past.index >= "2017"], name="predicted").to_csv(path)
+        pd.Series(out, index=days, name="predicted").to_csv(path)
         print(name, market, len(out), flush=True)
 
 

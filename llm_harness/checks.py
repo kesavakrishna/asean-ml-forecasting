@@ -5,8 +5,6 @@ import pandas as pd
 
 from llm_harness.questions import DAYS_SHOWN
 
-FIELDS = ["open", "high", "low", "close"]
-
 
 def check_wall(rows, day):
     """Before sending: the model may only see the 20 trading days before `day`. Stops the run if not."""

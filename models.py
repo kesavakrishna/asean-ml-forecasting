@@ -1,6 +1,5 @@
 
 """Logistic regression in sklearn and PyTorch, run through the walk-forward folds."""
-import numpy as np
 import pandas as pd
 import torch
 from sklearn.linear_model import LogisticRegression

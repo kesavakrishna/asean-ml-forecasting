@@ -19,6 +19,10 @@ jobs:
           pip install -r requirements.txt
       - name: Make fake data (the real data can't be shared)
         run: python make_fake_data.py
+      - name: Checks of the news steps, on made-up news
+        run: |
+          python news.py
+          python headlines.py
       - name: Leakage test
         run: python test_leakage.py
         env:
