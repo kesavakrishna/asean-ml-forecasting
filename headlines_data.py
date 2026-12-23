@@ -1,6 +1,6 @@
 """Step 21: collect each market's financial headlines, with the second each was collected. See PLAN_headlines.md.
 
-    python headlines_data.py 2022      # one year: about 12 GB of downloads. A finished month is skipped
+    python headlines_data.py 2022 2023   # these years, about 12 GB of downloads each. A finished month is skipped
 
 Only the title, site, language and dates of each article are read, straight from the web. Nothing else is saved:
 results/headlines/ gets one small file per month (not in git).
@@ -102,5 +102,6 @@ if __name__ == "__main__":
     FOLDER.mkdir(parents=True, exist_ok=True)
     duckdb.sql("SET TimeZone = 'UTC'; SET threads = 16; SET http_retries = 10; SET enable_progress_bar = false")
     duckdb.sql("SET allow_asterisks_in_http_paths = true")  # the direct links contain one
-    for month in range(1, 13):
-        collect(int(sys.argv[1]), month)
+    for year in map(int, sys.argv[1:]):
+        for month in range(1, 5 if year == 2026 else 13):  # the collection ends in April 2026
+            collect(year, month)

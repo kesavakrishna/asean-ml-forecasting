@@ -2,10 +2,11 @@
 import numpy as np
 import pandas as pd
 from sklearn.linear_model import LinearRegression, LogisticRegression
+from sklearn.metrics import roc_auc_score
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from evaluation import paired_loss_test, walk_forward_splits
+from evaluation import holm, paired_loss_test, walk_forward_splits
 from features import log_range, make_har_with_us, make_us_features
 from news_data import FOLDER
 
@@ -92,6 +93,26 @@ def pooled_test(results):
     """{market: compare()} -> the average daily loss saved by the news, and its p-value. Days are averaged over the open markets."""
     daily = pd.concat(r[["loss without", "loss with"]] for r in results.values()).groupby(level=0).mean().sort_index()
     return (daily["loss without"] - daily["loss with"]).mean(), paired_loss_test(daily["loss without"], daily["loss with"])
+
+
+def gain(result, target):
+    """What the news adds in one market: R² for size, AUC for direction."""
+    if target == "size":
+        return (result["loss without"].sum() - result["loss with"].sum()) / ((result["average"] - result["actual"]) ** 2).sum()
+    return roc_auc_score(result["actual"], result["with"]) - roc_auc_score(result["actual"], result["without"])
+
+
+def summary(results):
+    """{(kind of news, target): {market: compare()}} -> one row per test. Holm is over each kind's three targets."""
+    rows = []
+    for (kind, target), by_market in results.items():
+        saved, p = pooled_test(by_market)
+        rows.append({"kind": kind, "target": target, "average gain (R² or AUC)": np.mean([gain(r, target) for r in by_market.values()]),
+                     "loss saved": saved, "p": p,
+                     "markets better": sum(r["loss with"].mean() < r["loss without"].mean() for r in by_market.values())})
+    table = pd.DataFrame(rows).set_index(["kind", "target"])
+    table["p after Holm"] = table.groupby("kind")["p"].transform(holm)
+    return table
 
 
 if __name__ == "__main__":  # self-check on made-up news
