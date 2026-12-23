@@ -6,12 +6,15 @@ Only the title, site, language and dates of each article are read, straight from
 results/headlines/ gets one small file per month (not in git).
 """
 import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import duckdb
+import requests
 
 FOLDER = Path("results") / "headlines"
-NEWS = "hf://datasets/ruggsea/infini-news-corpus@7f8fe13b0833c005365b81f1dee7c20b7087769b"  # release v2
+NEWS, VERSION = "datasets/ruggsea/infini-news-corpus", "7f8fe13b0833c005365b81f1dee7c20b7087769b"  # release v2
 
 MONEY = (r"stocks?|shares|equities|economy|gdp|inflation|interest rates?|rate hikes?|rate cuts?|central bank|exports|"
          r"tariffs?|investors?|bonds?|currency")
@@ -48,6 +51,27 @@ SPAM = (r"\bmarket (size|share|report|research|analysis|growth|insights|outlook|
         r"\bforecast (to|20)|\bcagr\b|nasdaq:|nyse:")
 
 
+site = requests.Session()  # keeps its connections open, which is much faster
+
+
+def ask(address, **options):
+    """One request to the site. It allows 3,000 in 5 minutes, then says how long to wait."""
+    while True:
+        answer = site.request(url=f"https://huggingface.co/{address}", allow_redirects=False, timeout=60, **options)
+        if answer.status_code != 429:
+            answer.raise_for_status()
+            return answer
+        time.sleep(int(answer.headers["Retry-After"]) + 1)
+
+
+def direct_links(year, month):
+    """Where the month's files really are. Reading them there costs the site one request per file instead of six."""
+    files = ask(f"api/{NEWS}/tree/{VERSION}/data/year={year}/month={month:02d}?limit=1000", method="GET").json()
+    assert len(files) < 1000, "there may be a second page of files"
+    with ThreadPoolExecutor(16) as pool:
+        return list(pool.map(lambda file: ask(f"{NEWS}/resolve/{VERSION}/{file['path']}", method="HEAD").headers["Location"], files))
+
+
 def collect(year, month):
     """Save one month's matching headlines."""
     path = FOLDER / f"{year}-{month:02d}.csv.gz"
@@ -60,12 +84,14 @@ def collect(year, month):
     unfinished = path.with_suffix(".part")
     duckdb.sql(f"""
         COPY (
-            SELECT * FROM (
-                SELECT unnest([{matches}]) AS market, warc_date AS collected, url_hostname AS site, title
-                FROM read_parquet('{NEWS}/data/year={year}/month={month:02d}/*.parquet')
+            SELECT market, min(warc_date) AS collected, arg_min(url_hostname, warc_date) AS site, title, publish_date AS published
+            FROM (
+                SELECT unnest([{matches}]) AS market, warc_date, url_hostname, title, publish_date
+                FROM read_parquet({direct_links(year, month)})
                 WHERE warc_date::DATE - try_cast(publish_date AS DATE) BETWEEN -1 AND 1  -- the site may be a day ahead of UTC
                   AND NOT regexp_matches(title, '{SPAM}', 'i'))
             WHERE market IS NOT NULL
+            GROUP BY market, title, publish_date  -- an article collected twice counts once, at its first time
             ORDER BY collected)
         TO '{unfinished.as_posix()}' (FORMAT csv, HEADER, COMPRESSION gzip)""")
     unfinished.rename(path)
@@ -75,5 +101,6 @@ def collect(year, month):
 if __name__ == "__main__":
     FOLDER.mkdir(parents=True, exist_ok=True)
     duckdb.sql("SET TimeZone = 'UTC'; SET threads = 16; SET http_retries = 10; SET enable_progress_bar = false")
+    duckdb.sql("SET allow_asterisks_in_http_paths = true")  # the direct links contain one
     for month in range(1, 13):
         collect(int(sys.argv[1]), month)

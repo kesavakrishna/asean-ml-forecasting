@@ -20,6 +20,11 @@ def load_news():
     return {market: rows.drop(columns="market").set_index("day").sort_index() for market, rows in counts.groupby("market")}
 
 
+def unusual(numbers):
+    """Each number minus its own average over the USUAL trading days before."""
+    return numbers - numbers.shift(1).rolling(USUAL, min_periods=USUAL // 2).mean()
+
+
 def news_numbers(counts, days, same_day=False):
     """The six numbers for each trading day, from the files dated from the previous trading day up to the day before.
 
@@ -40,10 +45,9 @@ def news_numbers(counts, days, same_day=False):
         out[f"{kind} articles"] = np.log1p(articles / files)  # per file, so weekends don't look busy
         out[f"{kind} tone"] = totals[f"{kind}_tone"] / articles.where(articles > 0)
         out[f"{kind} very negative"] = totals[f"{kind}_very_negative"] / articles.where(articles > 0)
-    unusual = out - out.shift(1).rolling(USUAL, min_periods=USUAL // 2).mean()
     has_news = files.notna() & (files > 0)
     ready = out.shift(1).rolling(USUAL, min_periods=USUAL // 2).count()["all articles"] >= USUAL // 2
-    return unusual.fillna(0).where(has_news & ready)  # no money news that day = nothing unusual about its tone
+    return unusual(out).fillna(0).where(has_news & ready)  # no money news that day = nothing unusual about its tone
 
 
 def shuffled(numbers, seed=0):
@@ -62,13 +66,13 @@ def targets(df, us):
             "open to close": (us_move, (opened > 0).astype(float).where(opened != 0))}
 
 
-def compare(base, y, numbers, size):
+def compare(base, y, numbers, size, years=TEST_YEARS):
     """Walk-forward predictions without and with the news, on the same days. No settings to tune, so all earlier years train."""
     both = base.join(numbers)
     ok = both.notna().all(axis=1) & y.notna()
     both, y = both[ok], y[ok]
     folds = []
-    for _, train, tune, test in walk_forward_splits(y.index, TEST_YEARS):
+    for _, train, tune, test in walk_forward_splits(y.index, years):
         before = train | tune
         fold = {"actual": y[test], "average": y[before].mean()}
         for name, columns in {"without": base.columns, "with": both.columns}.items():
