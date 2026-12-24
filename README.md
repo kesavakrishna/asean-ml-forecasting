@@ -14,7 +14,7 @@ Kumar & Thenmozhi (2006) reported 56–68% accuracy on India's Nifty using 12 te
 - **From a language model: no.** Gemma 3 4B, Llama 2 7B and Nemotron 3.5 Super, shown the last 20 days of prices, are all at a coin flip ([llm_harness/](llm_harness/README.md)).
 - **Does that make a smoother ride? No.** Holding less before big days lowered the return more than the risk (step 16).
 - **From the news: no.** A program that learned which words go with up and down days can tell from a day's headlines how the market moved that day, in 6 of 10 markets (correlations of 0.6 to 0.9). But the night's headlines don't help with the next day's direction. They seemed to help with its size, until it turned out they only repeated that markets had just fallen, which prices already say (step 21).
-- **The best volatility model so far** came out of that. Tell HAR which way the US and the market last moved, and average it with Google's ready-made TimesFM. That has 3.4 to 5.1% less error than HAR alone, and it's better in all 10 markets (steps 19 and 21). It was found after looking, so it gets one check on 2027's days.
+- **The best volatility model so far** came out of that. Tell HAR which way the US and the market last moved, and average it with Google's ready-made TimesFM. That has 3.4 to 5.1% less error than HAR alone, and it's better in all 10 markets (steps 19 and 21). It was found after looking, so it gets one check on 2027's days. Adding the VIX, the US market's own forecast of its moves, didn't help (step 22).
 - **High scores are easy to get by mistake.** Remove one line, the one-day lag on the indicators, and five of those models go from 52% to 90%.
 
 ![One missing lag turns a coin flip into 90%: honest 52.0%, tuned on the test year 53.9%, without the lag 89.8%](figures/mistakes.png)
@@ -62,7 +62,7 @@ Two of the seven expectations were wrong. They're reported as they came out.
 | `what_we_used.md` | One page: every step's answer, the data, models and tools used, and how to get back what was deleted |
 | `data.py` | `load_market()` / `load_all()`: load, clean and check the data, development period only unless asked. `load_us()`: the S&P 500. `load_other_moves()`: VIX, currencies and oil, with bad currency prints blanked (step 9). Every step after the EDA uses this |
 | `download_data.py` | Downloads the four Yahoo markets and the S&P 500 into `Dataset/`, up to fixed end dates. `others` downloads VIX, the currencies and Brent oil (step 9). `new_markets` downloads the four new markets and their currencies |
-| `features.py` | Model features: the last 5 daily returns and yesterday's direction (step 3), the 12 technical indicators (step 4), the US move (step 5), return sequences (step 6), daily ranges, GARCH and the size of the US move (step 7), step 9's three new sets (standard extras, tsfresh, other markets), and which way the US and the market last moved (step 21); the two labels (close-to-close, open-to-close) |
+| `features.py` | Model features: the last 5 daily returns and yesterday's direction (step 3), the 12 technical indicators (step 4), the US move (step 5), return sequences (step 6), daily ranges, GARCH and the size of the US move (step 7), step 9's three new sets (standard extras, tsfresh, other markets), which way the US and the market last moved (step 21), and the VIX (step 22); the two labels (close-to-close, open-to-close) |
 | `more_inputs.py` | Step 9: runs the seven models on the four sets of inputs, on the same days, with tsfresh's selection on training years only |
 | `PLAN_more_inputs.md` | Steps 9 and 10's plan and expected results, committed before the runs |
 | `PLAN_clean_checks.md` | The forward test's and the new-market volatility check's plan and expected results, committed before the runs |
@@ -99,6 +99,7 @@ Two of the seven expectations were wrong. They're reported as they came out.
 | `PLAN_ready_made.md`, `ready_made.py`, `ready_made.ipynb` | Step 19: two ready-made forecasting models (Chronos-2 and TimesFM 2.5) against HAR |
 | `PLAN_news.md`, `news_data.py`, `news.py`, `news.ipynb` | Step 20: counts each country's news per day from GDELT, and tests whether the counts help. `news.py` run alone checks itself on made-up news |
 | `PLAN_headlines.md`, `headlines_data.py`, `headlines.py`, `headlines.ipynb` | Step 21: collects 2 million financial headlines, each with the second it was collected, and tests whether the night's headlines help. `headlines.py` run alone checks itself on made-up headlines |
+| `PLAN_vix.md`, `vix.ipynb` | Step 22: does the VIX help with the size of the next move? |
 | `figures/` | The charts on this page, saved by the notebooks |
 | `results/` | Saved predictions, so a rerun skips finished work. Not in git. Delete the step 4b and step 7 files after changing a model. Keep the `holdout_*` files: they're the one-shot results |
 | `requirements.txt` | The package versions the results were produced with |
@@ -161,6 +162,7 @@ python news_data.py                           # step 20: downloads 45 GB and kee
 jupyter notebook news.ipynb                   # needs news_data.py's counts
 python headlines_data.py 2017 2018 2019 2020 2021 2022 2023 2024 2025 2026   # step 21: reads about 70 GB from the web in about 75 minutes, keeps 0.1 GB
 jupyter notebook headlines.ipynb              # about 8 minutes; needs those headlines, and step 19's forecasts (below)
+jupyter notebook vix.ipynb                    # step 22: 20 seconds; needs step 19's forecasts (below)
 python forward_test.py freeze                 # about 30 minutes; done once, on 14 Nov 2026
 ```
 

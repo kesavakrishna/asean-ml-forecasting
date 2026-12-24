@@ -24,6 +24,7 @@ The full results behind the [README](README.md), in the order the work was done.
 - [Step 19 findings: ready-made forecasting models (added after looking)](#step-19-findings-ready-made-forecasting-models-added-after-looking)
 - [Step 20 findings: counting the news (added after looking)](#step-20-findings-counting-the-news-added-after-looking)
 - [Step 21 findings: real financial headlines (added after looking)](#step-21-findings-real-financial-headlines-added-after-looking)
+- [Step 22 findings: the VIX (added after looking)](#step-22-findings-the-vix-added-after-looking)
 
 ## Data notes
 
@@ -996,3 +997,23 @@ Bold: significantly better than HAR (p < 0.05, not adjusted for the number of te
 **So the news idea is settled, for this kind of data.** The headlines say very clearly what just happened. They don't say what happens next, beyond what prices already say. Someone reading whole articles might still find more.
 
 Full tables are in `headlines.ipynb`.
+
+## Step 22 findings: the VIX (added after looking)
+
+**The question:** the VIX is the US market's own forecast of how much it will move. Does its level help with the *size* of the next move, on top of step 21's HAR + last moves? A published test found that US volatility, much of it from the VIX, helps in 17 foreign markets. The plan was committed first ([PLAN_vix.md](PLAN_vix.md)).
+
+| Expectation from the plan | What happened |
+|---|---|
+| With the VIX against without it, all years: 1 to 3% less error, significant, better in at least 7 of 10 markets | **No.** 0.04% less (p = 0.93), better in 7 of 10 |
+| Only since Nov 2025: better, but not significant | **No.** 5.2% *more* error, and significant |
+| Averaged with TimesFM, all years: better with the VIX | **Yes, just:** 0.4% less error (p = 0.049). But since Nov 2025 it's 1.5% worse |
+
+**By the plan's rule, the VIX doesn't help.** So it gets no check on 2027's days, and step 21's models stay as they are.
+
+**Why not (added after looking)?** The VIX says how nervous the *US* is.
+
+- **In 2020 every market panicked at once,** and the VIX helped in 9 of 10 markets.
+- **In 2026 Korea had a storm of its own.** A typical day there was 3.1% from low to high, three times its usual size, while the VIX sat at its usual level. So the VIX pulled the guesses too low: 28.6% more error in Korea that year, and 17.1% more in Taiwan.
+- **The input isn't broken.** On plain HAR the VIX saved 2.3% in 2017–2022 (p = 0.07), in line with the published test. HAR + last moves already knows the last US move, which covers most of that.
+
+Full tables are in `vix.ipynb`.

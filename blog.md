@@ -97,6 +97,8 @@ One more test is still to come, and it can't be rushed. I froze all 420 models o
 
 **What the news did show me was a hole in my own model.** HAR knew how big a market's last moves were, but not which way they went, or what the US had just done. Telling it cut the error by 4.1% in 2017–2022 and by 2.2% in 2023–2026. Averaged with TimesFM, it's the best model I have for the size of moves, and it beats HAR in all ten markets. In the latest year the new inputs saved almost nothing on their own, and I found all this after looking. So it waits for 2027's days too.
 
+**One last idea didn't work.** The VIX is the US market's own forecast of how much it will move, and published tests say it helps with other countries too. In 2020, when every market panicked at once, it did. But in 2026 Korea had a storm of its own. Its days were three times their usual size while the VIX sat at its normal level, so the VIX told my model to stay calm. Over ten years it added nothing.
+
 ## A side experiment: asking a language model
 
 I also asked language models the same question. Gemma 3 4B, a small one that runs on my laptop, saw the last 20 days of prices with the names and dates hidden. It had to cite its evidence, name a rule from a short menu (such as "reverse the 1-day move"), and answer up or down.

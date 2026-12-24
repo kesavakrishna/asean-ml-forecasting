@@ -29,6 +29,7 @@ One page to come back to later. The full tables are in [findings.md](findings.md
 | 19 | Can a ready-made forecasting model beat HAR? | A little: averaged with HAR, 1.4–2.0% less error | `ready_made.ipynb` |
 | 20 | Does counting the news help? | No, but the data was too poor to tell | `news.ipynb` |
 | 21 | Do 2 million real financial headlines help? | Not with the direction. They helped with the size, but only by saying that markets had just fallen. Telling HAR that directly, from prices, made it better | `headlines.ipynb` |
+| 22 | Does the VIX help with the size of the next move? | No. It helped in 2020, when every market panicked, but misled when Korea and Taiwan had their own storm in 2026 | `vix.ipynb` |
 
 **Language models**
 
