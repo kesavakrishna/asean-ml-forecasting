@@ -6,11 +6,11 @@ Run:  python test_leakage.py
 import numpy as np
 import pandas as pd
 
-from data import MARKETS, clean, load_other_moves, read_market, read_us
+from data import MARKETS, clean, load_other_moves, load_vix, read_market, read_us
 from evaluation import baseline_guesses
 from features import (log_range, make_features, make_garch, make_har, make_har_with_us,
                       make_indicators_extended, make_last_moves, make_other_markets, make_range_sequence, make_sequence,
-                      make_sequence_with_us, make_tsfresh, make_us_features, past_ranges)
+                      make_sequence_with_us, make_tsfresh, make_us_features, make_vix, past_ranges)
 from ready_made import DAYS_SHOWN, windows
 
 def pipeline(raw, market):
@@ -159,6 +159,16 @@ def test_last_moves_ignore_day_t():
             assert_features_ignore_day_t(lambda r, m: make_last_moves(clean(r, m), us), raw, market, pd.Timestamp(t), rng)
 
 
+def test_vix_ignores_day_t():
+    """The VIX dated t closes after Asia has, so day t must not see it (step 22)."""
+    rng, vix = np.random.default_rng(8), load_vix()
+    for market in MARKETS:
+        asia = clean(read_market(market), market)
+        for t in rng.choice(asia.index[50:-50], size=10, replace=False):
+            changed = vix.where(vix.index < t, rng.uniform(10, 80, len(vix)))
+            pd.testing.assert_frame_equal(make_vix(asia, vix).loc[:t], make_vix(asia, changed).loc[:t], obj=f"{market} VIX up to {t}")
+
+
 def test_catches_a_same_date_join():
     """Sanity check: joining the US session with the same date must fail the test."""
     def same_date(asia, us):
@@ -292,6 +302,7 @@ if __name__ == "__main__":
     test_catches_a_same_day_range_leak()
     test_us_feature_ignores_us_day_t()
     test_last_moves_ignore_day_t()
+    test_vix_ignores_day_t()
     test_catches_a_same_date_join()
     test_tsfresh_ignores_day_t()
     test_other_markets_ignore_day_t()

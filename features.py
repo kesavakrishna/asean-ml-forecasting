@@ -105,6 +105,10 @@ def make_last_moves(df, us):
     """Which way, and how far, the US and this market last moved before day t (step 21). Big moves follow falls."""
     return make_us_features(df, us).assign(own_ret=df["ret"].shift(1))
 
+def make_vix(df, vix):
+    """How much the US market expects to move: the log of the VIX's last close before day t (step 22)."""
+    return last_move_before(df, np.log(vix)).to_frame("vix")
+
 def make_garch(df, test_year):
     """Log of GARCH(1,1)'s volatility forecast for day t, made at the end of day t-1.
 

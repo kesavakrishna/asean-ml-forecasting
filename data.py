@@ -132,6 +132,11 @@ def bad_prints(close):
     return (log_close - around).abs() > 10 * typical
 
 
+def load_vix():
+    """The VIX's daily closes (step 22)."""
+    return pd.read_csv(DATA_DIR / OTHERS_FILE, index_col="Date", parse_dates=["Date"])["^VIX"].dropna()
+
+
 def load_other_moves():
     """Daily log moves of VIX, the currencies and Brent oil, as {ticker: Series} (step 9).
 
