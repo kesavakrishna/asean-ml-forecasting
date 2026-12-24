@@ -74,6 +74,7 @@ This folder is a separate experiment from the main project. It reuses the main p
 | `reasoning.ipynb` | Test 2's scores: the checks on each explanation, and the mirrored-against-control result |
 | `feedback.ipynb` | Test 3's scores: each run against its twin, month by month, and the notebooks it wrote |
 | `with_indicators.ipynb` | Test 5's scores: does it use its rule now, against its twin and test 3, and what it copies |
+| `requirements_inside.txt`, `requirements_inside.lock.txt` | The packages `inside.py` and `task_edits.py` need: the main ones, and all 52 with their exact versions |
 
 ## Running
 
@@ -125,7 +126,7 @@ Replies are saved in `results/llm/`, which is not in git. A stopped run carries 
 
 ### Setting up again
 
-Two large things this project needs are not in git. Checked on 2026-12-11: both can still be downloaded.
+Two large things this project needs are not in git: the packages and the model files. Both were deleted from this computer on 23 Dec 2026 to save space, once every step was scored. On that day everything below was still online, and the four Gemma files had the same hashes.
 
 **`venv_gpu/`** (3.5 GB) is only for `inside.py` and `inside.ipynb` (steps 11, 13 and 14) and `task_edits.py` (step 18), which need GPU PyTorch. Everything else uses `venv/`. To rebuild it with the same versions (Python 3.13), from the project folder:
 
@@ -146,6 +147,8 @@ venv_gpu\Scripts\python -m pip install --no-deps -r llm_harness/requirements_ins
 | `gemma-3-12b-it-Q4_K_M.gguf` (steps 15 and 18) | `ggml-org/gemma-3-12b-it-GGUF` | `7bb69bff3f48a7b642355d64a90e481182a7794707b3133890646b1efa778ff5` |
 | `llama-2-7b-chat.Q4_K_M.gguf` | `TheBloke/Llama-2-7B-Chat-GGUF` | `08a5566d61d7cb6b420c3e4387a39e0078e1f2fe5f055f3a03887385304d4bfa` |
 
-The llama.cpp on this computer is build 12329 (commit `0d69255c5`, Windows CUDA), in `C:\code\llm_tools\llama.cpp`.
+**llama.cpp** was build 12329 (commit `0d69255c5`), in `C:\code\llm_tools\llama.cpp`. Get it from the GitHub release `b12329` of `ggml-org/llama.cpp`: unpack `llama-b12329-bin-win-cuda-13.5-x64.zip` and `cudart-llama-bin-win-cuda-13.5-x64.zip` into one folder.
+
+**The weight edit** can be rebuilt with `inside.py inputs` and `inside.py adapter edit`. It's also saved in 11 KB as `results/inside/edit6.npz` (not in git): the change to layer 31's `mlp.down_proj` is `left` times `right`, on the 1,000 columns in `inputs`.
 
 **What leaves your computer:** nothing, for a local model. For a NIM model, each question sends 20 days of index prices to NVIDIA (step 18's send only made-up rows).

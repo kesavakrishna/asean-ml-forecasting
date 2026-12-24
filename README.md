@@ -13,13 +13,13 @@ Kumar & Thenmozhi (2006) reported 56–68% accuracy on India's Nifty using 12 te
 - **Tomorrow's volatility: yes.** How big the move will be is predictable, and a three-number linear model (HAR) is at least as good as a random forest, GARCH and a GRU. The same holds on four markets it was never tried on (Korea, Taiwan, Hong Kong, Japan), with every planned expectation met.
 - **From a language model: no.** Gemma 3 4B, Llama 2 7B and Nemotron 3.5 Super, shown the last 20 days of prices, are all at a coin flip ([llm_harness/](llm_harness/README.md)).
 - **Does that make a smoother ride? No.** Holding less before big days lowered the return more than the risk (step 16).
-- **From a ready-made forecasting model: a little better on volatility.** Google's TimesFM, never trained on this data, averaged with HAR, has 1.4% less error than HAR alone over ten years, and 2.0% less on the days after its release (step 19).
-- **From counting the news: no, but the test wasn't fair.** GDELT's free news counts add nothing, and even the same day's news barely moves with the market. It needs timed financial headlines (step 20).
+- **From the news: no.** A program that learned which words go with up and down days can tell from a day's headlines how the market moved that day, in 6 of 10 markets (correlations of 0.6 to 0.9). But the night's headlines don't help with the next day's direction. They seemed to help with its size, until it turned out they only repeated that markets had just fallen, which prices already say (step 21).
+- **The best volatility model so far** came out of that. Tell HAR which way the US and the market last moved, and average it with Google's ready-made TimesFM. That has 3.4 to 5.1% less error than HAR alone, and it's better in all 10 markets (steps 19 and 21). It was found after looking, so it gets one check on 2027's days.
 - **High scores are easy to get by mistake.** Remove one line, the one-day lag on the indicators, and five of those models go from 52% to 90%.
 
 ![One missing lag turns a coin flip into 90%: honest 52.0%, tuned on the test year 53.9%, without the lag 89.8%](figures/mistakes.png)
 
-Every step's setup, tables and conclusions are in [findings.md](findings.md). The same story as a short article is in [blog.md](blog.md).
+Every step's setup, tables and conclusions are in [findings.md](findings.md). The same story as a short article is in [blog.md](blog.md). One page with every step's answer, everything that was used and how to get it back is [what_we_used.md](what_we_used.md).
 
 ## The final test
 
@@ -41,7 +41,7 @@ Two of the seven expectations were wrong. They're reported as they came out.
 
 ![HAR's R² by market, development against holdout: lower on the holdout in five of six markets](figures/holdout_volatility.png)
 
-**Still to come: a forward test.** Step 9's 420 models (10 markets) were trained on every day to 23 Oct 2026 and frozen, with a hash of each in `forward_test_models.csv`. They'll be scored once, on 24 Oct 2026 – 26 Nov 2027, days that didn't exist when they were trained. The plan and expected results are in [PLAN_clean_checks.md](PLAN_clean_checks.md). Step 17's Korean ETF bounce and step 19's ready-made models get their one check on the same days.
+**Still to come: a forward test.** Step 9's 420 models (10 markets) were trained on every day to 23 Oct 2026 and frozen, with a hash of each in `forward_test_models.csv`. They'll be scored once, on 24 Oct 2026 – 26 Nov 2027, days that didn't exist when they were trained. The plan and expected results are in [PLAN_clean_checks.md](PLAN_clean_checks.md). Steps 16, 17, 19 and 21 get their one check on the same days (`forward_checks.py`).
 
 **A stricter second look, added afterwards.** The holdout has 123 significance tests, and with that many some pass by luck. Adjusting for that leaves 20 of the 36 significant results. The results in the table above already allow for it. The details are in [findings.md](findings.md#step-8-checked-more-strictly-added-after-looking).
 
@@ -59,14 +59,16 @@ Two of the seven expectations were wrong. They're reported as they came out.
 |---|---|
 | `findings.md` | Every step's setup, tables and conclusions |
 | `blog.md` | The project as a short article |
+| `what_we_used.md` | One page: every step's answer, the data, models and tools used, and how to get back what was deleted |
 | `data.py` | `load_market()` / `load_all()`: load, clean and check the data, development period only unless asked. `load_us()`: the S&P 500. `load_other_moves()`: VIX, currencies and oil, with bad currency prints blanked (step 9). Every step after the EDA uses this |
 | `download_data.py` | Downloads the four Yahoo markets and the S&P 500 into `Dataset/`, up to fixed end dates. `others` downloads VIX, the currencies and Brent oil (step 9). `new_markets` downloads the four new markets and their currencies |
-| `features.py` | Model features: the last 5 daily returns and yesterday's direction (step 3), the 12 technical indicators (step 4), the US move (step 5), return sequences (step 6), daily ranges, GARCH and the size of the US move (step 7), and step 9's three new sets (standard extras, tsfresh, other markets); the two labels (close-to-close, open-to-close) |
+| `features.py` | Model features: the last 5 daily returns and yesterday's direction (step 3), the 12 technical indicators (step 4), the US move (step 5), return sequences (step 6), daily ranges, GARCH and the size of the US move (step 7), step 9's three new sets (standard extras, tsfresh, other markets), and which way the US and the market last moved (step 21); the two labels (close-to-close, open-to-close) |
 | `more_inputs.py` | Step 9: runs the seven models on the four sets of inputs, on the same days, with tsfresh's selection on training years only |
 | `PLAN_more_inputs.md` | Steps 9 and 10's plan and expected results, committed before the runs |
 | `PLAN_clean_checks.md` | The forward test's and the new-market volatility check's plan and expected results, committed before the runs |
 | `forward_test.py` | `freeze`: trains and saves step 9's models on every day to 23 Oct 2026. `score` (late 2027): checks their hashes and predicts the new days |
 | `forward_test_models.csv` | Each frozen model's setting, fair bar and hash |
+| `forward_checks.py` | The same new days, for the four small checks promised in steps 16, 17, 19 and 21. With `old` it gives those notebooks' own numbers |
 | `evaluation.py` | Walk-forward splits, scoring (accuracy, balanced accuracy, MCC), no-model baselines, fair baseline, McNemar and Diebold-Mariano paired tests, Holm's adjustment for many tests, bootstrap ranges, money test |
 | `models.py` | Logistic regression in sklearn and PyTorch, the walk-forward loop, per-year and pooled reports |
 | `classifiers.py` | Step 4 models: the six sklearn classifiers, the PyTorch network, summary tables |
@@ -96,9 +98,11 @@ Two of the seven expectations were wrong. They're reported as they came out.
 | `etf_data.py`, `etf_opens.ipynb` | Step 17: downloads seven local ETFs, and tests the US move on their opening prices |
 | `PLAN_ready_made.md`, `ready_made.py`, `ready_made.ipynb` | Step 19: two ready-made forecasting models (Chronos-2 and TimesFM 2.5) against HAR |
 | `PLAN_news.md`, `news_data.py`, `news.py`, `news.ipynb` | Step 20: counts each country's news per day from GDELT, and tests whether the counts help. `news.py` run alone checks itself on made-up news |
+| `PLAN_headlines.md`, `headlines_data.py`, `headlines.py`, `headlines.ipynb` | Step 21: collects 2 million financial headlines, each with the second it was collected, and tests whether the night's headlines help. `headlines.py` run alone checks itself on made-up headlines |
 | `figures/` | The charts on this page, saved by the notebooks |
 | `results/` | Saved predictions, so a rerun skips finished work. Not in git. Delete the step 4b and step 7 files after changing a model. Keep the `holdout_*` files: they're the one-shot results |
 | `requirements.txt` | The package versions the results were produced with |
+| `requirements_ready_made.lock.txt` | The same for step 19's ready-made models, which need their own environment |
 | `llm_harness/` | A separate experiment: can a language model predict the next day, does it remember, and does it follow the rule it names? See its own README |
 | `eda.ipynb`, `eda_report.md`, `eda_output/` | Step 1: the EDA on the original data, its write-up and its figures |
 
@@ -155,14 +159,16 @@ python etf_data.py                            # downloads the seven ETFs
 jupyter notebook etf_opens.ipynb              # about 1 minute
 python news_data.py                           # step 20: downloads 45 GB and keeps only small counts
 jupyter notebook news.ipynb                   # needs news_data.py's counts
+python headlines_data.py 2017 2018 2019 2020 2021 2022 2023 2024 2025 2026   # step 21: reads about 70 GB from the web in about 75 minutes, keeps 0.1 GB
+jupyter notebook headlines.ipynb              # about 8 minutes; needs those headlines, and step 19's forecasts (below)
 python forward_test.py freeze                 # about 30 minutes; done once, on 14 Nov 2026
 ```
 
-**Step 19** needs its own environment, with newer packages than the main one:
+**Step 19** needs its own environment, with newer packages than the main one (deleted after the step to save space):
 
 ```
 python -m venv venv_chronos
-venv_chronos\Scripts\python -m pip install chronos-forecasting==2.3.2 transformers==5.27.1 torch==2.16.0
+venv_chronos\Scripts\python -m pip install --no-deps -r requirements_ready_made.lock.txt
 venv_chronos\Scripts\python ready_made.py chronos
 venv_chronos\Scripts\python ready_made.py timesfm    # about 35 minutes
 jupyter notebook ready_made.ipynb                     # in the main environment
@@ -175,7 +181,14 @@ export DATA_DIR=Dataset/forward
 python download_data.py forward               # then add the two Investing.com files, to 11/26/2027, to Dataset/forward/
 python forward_test.py score                  # checks every model's hash first
 jupyter notebook forward_test.ipynb
+
+python etf_data.py                            # then the small checks of steps 16, 17, 19 and 21
+venv_chronos\Scripts\python ready_made.py chronos   # in step 19's environment (see above)
+venv_chronos\Scripts\python ready_made.py timesfm
+python forward_checks.py
 ```
+
+On 23 Dec 2026 all of this was tried on made-up prices, except the downloads and the two ready-made models themselves. It ran from start to end.
 
 **No data?** `python make_fake_data.py` writes made-up prices to `fake_data/`. Set the `DATA_DIR` environment variable to `fake_data` and the code runs on them. The results mean nothing, but it shows that everything works.
 

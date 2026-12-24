@@ -1,4 +1,5 @@
-# Step 11 only (see PLAN_11.md), in its own venv with GPU PyTorch:
+# Steps 11, 13, 14 and 18 only, in their own venv with GPU PyTorch.
+# For exactly the same versions, use requirements_inside.lock.txt (README.md, "Setting up again"). Otherwise:
 #   python -m venv venv_gpu
 #   venv_gpu/Scripts/pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cu130
 #   venv_gpu/Scripts/pip install -r llm_harness/requirements_inside.txt
