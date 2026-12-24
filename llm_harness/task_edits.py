@@ -1,4 +1,4 @@
-"""Step 18, part C: calculate a new weight edit for each task, with edit 6's recipe. See PLAN_18.md.
+"""Step 18, part C: calculate a new weight edit for each task, with edit 6's recipe. See plans/PLAN_18.md.
 
     venv_gpu/Scripts/python llm_harness/task_edits.py          # after other_tasks.py's "versions" run
     venv_gpu/Scripts/python llm_harness/task_edits.py check    # 8 questions per task, to see that it runs

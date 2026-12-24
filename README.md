@@ -41,7 +41,7 @@ Two of the seven expectations were wrong. They're reported as they came out.
 
 ![HAR's R² by market, development against holdout: lower on the holdout in five of six markets](figures/holdout_volatility.png)
 
-**Still to come: a forward test.** Step 9's 420 models (10 markets) were trained on every day to 23 Oct 2026 and frozen, with a hash of each in `forward_test_models.csv`. They'll be scored once, on 24 Oct 2026 – 26 Nov 2027, days that didn't exist when they were trained. The plan and expected results are in [PLAN_clean_checks.md](PLAN_clean_checks.md). Steps 16, 17, 19 and 21 get their one check on the same days (`forward_checks.py`).
+**Still to come: a forward test.** Step 9's 420 models (10 markets) were trained on every day to 23 Oct 2026 and frozen on 14 Nov 2026, with a hash of each in `forward_test_models.csv`. They'll be scored once, on 24 Oct 2026 – 26 Nov 2027, days that didn't exist when they were trained. The plan and expected results are in [PLAN_clean_checks.md](plans/PLAN_clean_checks.md). Steps 16, 17, 19 and 21 get their one check on the same days (`forward_checks.py`).
 
 **A stricter second look, added afterwards.** The holdout has 123 significance tests, and with that many some pass by luck. Adjusting for that leaves 20 of the 36 significant results. The results in the table above already allow for it. The details are in [findings.md](findings.md#step-8-checked-more-strictly-added-after-looking).
 
@@ -55,57 +55,40 @@ Two of the seven expectations were wrong. They're reported as they came out.
 
 ## What's in the repo
 
-| File | What it is |
+| Where | What |
 |---|---|
-| `findings.md` | Every step's setup, tables and conclusions |
-| `blog.md` | The project as a short article |
-| `what_we_used.md` | One page: every step's answer, the data, models and tools used, and how to get back what was deleted |
-| `data.py` | `load_market()` / `load_all()`: load, clean and check the data, development period only unless asked. `load_us()`: the S&P 500. `load_other_moves()`: VIX, currencies and oil, with bad currency prints blanked (step 9). Every step after the EDA uses this |
-| `download_data.py` | Downloads the four Yahoo markets and the S&P 500 into `Dataset/`, up to fixed end dates. `others` downloads VIX, the currencies and Brent oil (step 9). `new_markets` downloads the four new markets and their currencies |
-| `features.py` | Model features: the last 5 daily returns and yesterday's direction (step 3), the 12 technical indicators (step 4), the US move (step 5), return sequences (step 6), daily ranges, GARCH and the size of the US move (step 7), step 9's three new sets (standard extras, tsfresh, other markets), which way the US and the market last moved (step 21), and the VIX (step 22); the two labels (close-to-close, open-to-close) |
-| `more_inputs.py` | Step 9: runs the seven models on the four sets of inputs, on the same days, with tsfresh's selection on training years only |
-| `PLAN_more_inputs.md` | Steps 9 and 10's plan and expected results, committed before the runs |
-| `PLAN_clean_checks.md` | The forward test's and the new-market volatility check's plan and expected results, committed before the runs |
-| `forward_test.py` | `freeze`: trains and saves step 9's models on every day to 23 Oct 2026. `score` (late 2027): checks their hashes and predicts the new days |
-| `forward_test_models.csv` | Each frozen model's setting, fair bar and hash |
-| `forward_checks.py` | The same new days, for the four small checks promised in steps 16, 17, 19 and 21. With `old` it gives those notebooks' own numbers |
-| `evaluation.py` | Walk-forward splits, scoring (accuracy, balanced accuracy, MCC), no-model baselines, fair baseline, McNemar and Diebold-Mariano paired tests, Holm's adjustment for many tests, bootstrap ranges, money test |
-| `models.py` | Logistic regression in sklearn and PyTorch, the walk-forward loop, per-year and pooled reports |
-| `classifiers.py` | Step 4 models: the six sklearn classifiers, the PyTorch network, summary tables |
-| `gru.py` | Step 6: the GRU network and its tuning |
-| `volatility.py` | Step 7: the walk-forward loop for predicting a number, the GRU for ranges, GARCH, R², QLIKE and the paired test |
-| `gru_probes.py` | Interpretability: reads the GRU's memory, compares it with an untrained GRU, and erases averages from it |
-| `charts.py` | The shared look of the charts in `figures/` |
-| `test_leakage.py` | Checks that nothing computed for day t changes when data after t is removed or scrambled, that features for day t don't use day t itself, and that the US feature doesn't use the US session dated t |
-| `make_fake_data.py` | Writes made-up prices into `fake_data/`, so the leakage test can run without the real data |
-| `walk_forward_baselines.ipynb` | Step 2: baselines scored on each test year |
-| `logistic_regression.ipynb` | Step 3: both logistic regressions through the six folds, and the agreement check |
-| `technical_indicators.ipynb` | Step 4: all seven models on the 12 indicators, a table per model, and the AdaBoost check |
-| `common_mistakes.ipynb` | Step 4b: two common mistakes made on purpose, and what each does to the score |
-| `us_overnight.ipynb` | Steps 5 and 5b: the US move as a feature, close-to-close vs open-to-close, the open-price check, and the checks of the two exceptions |
-| `sequence_model.ipynb` | Step 6: GRU vs logistic regression on three tasks, and the random-seed check |
-| `volatility.ipynb` | Step 7: HAR vs forest, GRU and GARCH, HAR + US, year by year, scores without 2020, HAR's weights, and the Indonesia fake-open check |
-| `holdout.ipynb` | Step 8: all five one-shot tests on the holdout |
-| `holdout_checks.ipynb` | Step 8, checked more strictly: adjusted p-values and ranges, from the saved holdout predictions |
-| `gru_probes.ipynb` | Interpretability: the four questions about whether the GRU rediscovers HAR. Needs `volatility.ipynb`'s saved results |
-| `more_inputs.ipynb` | Step 9: the four sets against each other and against the fair bar, what tsfresh kept, and two checks of set D added after looking |
-| `forward_test.ipynb` | The forward test's scoring, written before the new days exist. Run once, in late 2027 |
-| `new_markets.ipynb` | The check on new markets: step 9's scoring on Korea, Taiwan, Hong Kong and Japan, plus a timing check and a stale-open check added after looking |
-| `new_markets_volatility.ipynb` | Step 7's volatility models on the four new markets, run once: all five expectations held |
-| `loose_ends.ipynb` | Three results step 9 left unexplained, looked into with its saved predictions |
-| `PLAN_trading.md` | Steps 16 and 17's plan and expected results, committed before the runs |
-| `volatility_sizing.py`, `volatility_sizing.ipynb` | Step 16: hold less of the index before big days, against always holding it |
-| `etf_data.py`, `etf_opens.ipynb` | Step 17: downloads seven local ETFs, and tests the US move on their opening prices |
-| `PLAN_ready_made.md`, `ready_made.py`, `ready_made.ipynb` | Step 19: two ready-made forecasting models (Chronos-2 and TimesFM 2.5) against HAR |
-| `PLAN_news.md`, `news_data.py`, `news.py`, `news.ipynb` | Step 20: counts each country's news per day from GDELT, and tests whether the counts help. `news.py` run alone checks itself on made-up news |
-| `PLAN_headlines.md`, `headlines_data.py`, `headlines.py`, `headlines.ipynb` | Step 21: collects 2 million financial headlines, each with the second it was collected, and tests whether the night's headlines help. `headlines.py` run alone checks itself on made-up headlines |
-| `PLAN_vix.md`, `vix.ipynb` | Step 22: does the VIX help with the size of the next move? |
-| `figures/` | The charts on this page, saved by the notebooks |
+| [findings.md](findings.md) | Every step's setup, tables and conclusions |
+| [what_we_used.md](what_we_used.md) | One page: every step's answer and its notebook, the data, models and tools used, and how to get back what was deleted |
+| [blog.md](blog.md) | The project as a short article |
+| `notebooks/` | One or more per step, with their results saved inside. [This list](what_we_used.md#what-it-found-step-by-step) says which is which |
+| `plans/` | The plans and expected results from step 9 on, each committed before its results |
+| `figures/` | The charts, saved by the notebooks |
+| `llm_harness/` | A separate experiment: can a language model predict the next day, does it remember, and does it follow the rule it names? See [its own README](llm_harness/README.md) |
+| `forward_test.ipynb`, `forward_test_models.csv` | The 2027 test's scoring, written before the new days exist, and each frozen model's setting, fair bar and hash |
 | `results/` | Saved predictions, so a rerun skips finished work. Not in git. Delete the step 4b and step 7 files after changing a model. Keep the `holdout_*` files: they're the one-shot results |
-| `requirements.txt` | The package versions the results were produced with |
-| `requirements_ready_made.lock.txt` | The same for step 19's ready-made models, which need their own environment |
-| `llm_harness/` | A separate experiment: can a language model predict the next day, does it remember, and does it follow the rule it names? See its own README |
-| `eda.ipynb`, `eda_report.md`, `eda_output/` | Step 1: the EDA on the original data, its write-up and its figures |
+| `requirements.txt` | The package versions the results were produced with. `requirements_ready_made.lock.txt` is the same for step 19's ready-made models, which need their own environment |
+
+**The code**
+
+| File | What it does |
+|---|---|
+| `data.py` | Loads, cleans and checks the prices, development period only unless asked. Also the S&P 500, VIX, currencies, oil and the ETFs. Every step after the EDA uses this |
+| `download_data.py` | Downloads them into `Dataset/`, up to fixed end dates |
+| `features.py` | What the models are shown: past returns, the 12 indicators, the US move, step 9's extra inputs, daily ranges, the VIX. Also the two labels (close-to-close, open-to-close) |
+| `evaluation.py` | Walk-forward splits, the scores, the fair bar, paired tests (McNemar and Diebold-Mariano), Holm's adjustment for many tests, bootstrap ranges, the money test |
+| `models.py` | Logistic regression in sklearn and PyTorch, the walk-forward loop, per-year and pooled reports |
+| `classifiers.py` | Step 4's models: the six sklearn classifiers and the PyTorch network |
+| `gru.py`, `gru_probes.py` | Step 6's GRU, and what its memory holds |
+| `volatility.py`, `volatility_sizing.py` | Step 7: predicts how big a move will be (HAR, GARCH, forest, GRU) and scores it. Step 16: holds less of the index before big days |
+| `more_inputs.py` | Step 9: runs and scores the seven models on the four sets of inputs |
+| `ready_made.py` | Step 19: the ready-made models, Chronos-2 and TimesFM 2.5 |
+| `news_data.py`, `news.py` | Step 20: counts each country's news per day, and tests whether the counts help. `news.py` run alone checks itself on made-up news |
+| `headlines_data.py`, `headlines.py` | Step 21: the same for 2 million financial headlines, each with the second it was collected |
+| `forward_test.py` | The 2027 test. `freeze` trained and saved step 9's models on every day to 23 Oct 2026. `score` (late 2027) checks their hashes and predicts the new days |
+| `forward_checks.py` | The same new days, for the four small checks promised in steps 16, 17, 19 and 21. With `old` it gives those notebooks' own numbers |
+| `charts.py` | The shared look of the charts |
+| `test_leakage.py` | Checks that nothing computed for day t changes when data after t is removed or scrambled, and that features for day t don't use day t itself |
+| `make_fake_data.py` | Writes made-up prices into `fake_data/`, so the leakage test can run without the real data |
 
 ## Data
 
@@ -128,7 +111,7 @@ Two of the seven expectations were wrong. They're reported as they came out.
 - **Forward test data (late 2027 only):** the same files to 26 Nov 2027, in `Dataset/forward/`, so the fixed files in `Dataset/` never change.
 
 **Getting the data.** The data files aren't in this repo, for licensing reasons.
-1. Run `python download_data.py`. It downloads the four Yahoo markets and the S&P 500 up to a fixed end date, so every run gets the same data. For step 9, also run `python download_data.py others`, and for the new markets `python download_data.py new_markets`.
+1. Run `python download_data.py`. It downloads the four Yahoo markets and the S&P 500 up to a fixed end date, so every run gets the same data. For step 9, also run `python download_data.py others`, for the new markets `python download_data.py new_markets`, and for step 17 `python download_data.py etfs`.
 2. From Investing.com (free account), open the historical data pages for **PSEi Composite** and **SET Index**. Choose Daily, set 01/01/2012 to 10/23/2026, click Download, and save the files in `Dataset/` under the names above.
 
 ## Running
@@ -137,34 +120,31 @@ Tested with Python 3.13.
 
 ```
 pip install -r requirements.txt
-python download_data.py                       # then add the two Investing.com files (see Data)
+python download_data.py        # then add the two Investing.com files (see Data)
 python test_leakage.py
-jupyter notebook walk_forward_baselines.ipynb
-jupyter notebook logistic_regression.ipynb
-jupyter notebook technical_indicators.ipynb   # about 25 minutes
-jupyter notebook common_mistakes.ipynb        # about 20 minutes on a first run
-jupyter notebook us_overnight.ipynb
-jupyter notebook sequence_model.ipynb         # about 35 minutes
-jupyter notebook volatility.ipynb             # about 20 minutes
-jupyter notebook holdout.ipynb                # about 50 minutes on a first run
-jupyter notebook holdout_checks.ipynb         # about 3 minutes; needs holdout.ipynb's saved results
-jupyter notebook gru_probes.ipynb             # under 10 minutes; needs volatility.ipynb's saved results
-python more_inputs.py                         # step 9: about 1.5 hours, plus 30 minutes for tsfresh's features on a first run
-jupyter notebook more_inputs.ipynb            # about 15 minutes; needs more_inputs.py's saved results
-python more_inputs.py new_markets             # about 1 hour, including tsfresh's features
-jupyter notebook new_markets.ipynb            # about 15 minutes
-jupyter notebook new_markets_volatility.ipynb # about 40 minutes
-jupyter notebook loose_ends.ipynb             # about 1 minute; needs the step 9 and new-markets results
-jupyter notebook volatility_sizing.ipynb      # about 1 minute
-python etf_data.py                            # downloads the seven ETFs
-jupyter notebook etf_opens.ipynb              # about 1 minute
-python news_data.py                           # step 20: downloads 45 GB and keeps only small counts
-jupyter notebook news.ipynb                   # needs news_data.py's counts
-python headlines_data.py 2017 2018 2019 2020 2021 2022 2023 2024 2025 2026   # step 21: reads about 70 GB from the web in about 75 minutes, keeps 0.1 GB
-jupyter notebook headlines.ipynb              # about 8 minutes; needs those headlines, and step 19's forecasts (below)
-jupyter notebook vix.ipynb                    # step 22: 20 seconds; needs step 19's forecasts (below)
-python forward_test.py freeze                 # about 30 minutes; done once, on 14 Nov 2026
+jupyter notebook notebooks/    # open any of them
 ```
+
+Most notebooks finish in a few minutes. These take longer on a first run, or need something else first:
+
+| Notebook | Time | Needs first |
+|---|---|---|
+| `technical_indicators` | 25 minutes | |
+| `common_mistakes` | 20 minutes | |
+| `sequence_model` | 35 minutes | |
+| `volatility` | 20 minutes | |
+| `gru_probes` | under 10 minutes | `volatility` |
+| `holdout` | 50 minutes | |
+| `holdout_checks` | 3 minutes | `holdout` and `volatility` |
+| `more_inputs` | 15 minutes | `python download_data.py others`, then `python more_inputs.py` (2 hours) |
+| `new_markets` | 15 minutes | `python download_data.py new_markets`, then `python more_inputs.py new_markets` (1 hour) |
+| `new_markets_volatility` | 40 minutes | `python download_data.py new_markets` |
+| `loose_ends` | 1 minute | both runs of `more_inputs.py` |
+| `etf_opens` | 1 minute | `python download_data.py etfs` |
+| `ready_made` | 1 minute | step 19's forecasts (below) |
+| `news` | 1 minute | `python news_data.py` (reads 45 GB from the web, keeps 4 MB) |
+| `headlines` | 8 minutes | step 19's forecasts, and `python headlines_data.py 2017 2018 2019 2020 2021 2022 2023 2024 2025 2026` (reads 70 GB from the web in about 75 minutes, keeps 0.1 GB) |
+| `vix` | 20 seconds | step 19's forecasts |
 
 **Step 19** needs its own environment, with newer packages than the main one (deleted after the step to save space):
 
@@ -173,7 +153,7 @@ python -m venv venv_chronos
 venv_chronos\Scripts\python -m pip install --no-deps -r requirements_ready_made.lock.txt
 venv_chronos\Scripts\python ready_made.py chronos
 venv_chronos\Scripts\python ready_made.py timesfm    # about 35 minutes
-jupyter notebook ready_made.ipynb                     # in the main environment
+jupyter notebook notebooks/ready_made.ipynb           # in the main environment
 ```
 
 **The forward test, in late 2027** (after 26 Nov 2027; in PowerShell use `$env:DATA_DIR = "Dataset/forward"`):
@@ -184,10 +164,9 @@ python download_data.py forward               # then add the two Investing.com f
 python forward_test.py score                  # checks every model's hash first
 jupyter notebook forward_test.ipynb
 
-python etf_data.py                            # then the small checks of steps 16, 17, 19 and 21
 venv_chronos\Scripts\python ready_made.py chronos   # in step 19's environment (see above)
 venv_chronos\Scripts\python ready_made.py timesfm
-python forward_checks.py
+python forward_checks.py                      # the small checks of steps 16, 17, 19 and 21
 ```
 
 On 23 Dec 2026 all of this was tried on made-up prices, except the downloads and the two ready-made models themselves. It ran from start to end.

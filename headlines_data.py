@@ -1,4 +1,4 @@
-"""Step 21: collect each market's financial headlines, with the second each was collected. See PLAN_headlines.md.
+"""Step 21: collect each market's financial headlines, with the second each was collected. See plans/PLAN_headlines.md.
 
     python headlines_data.py 2022 2023   # these years, about 12 GB of downloads each. A finished month is skipped
 
@@ -8,12 +8,13 @@ results/headlines/ gets one small file per month (not in git).
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 
 import duckdb
 import requests
 
-FOLDER = Path("results") / "headlines"
+from data import RESULTS
+
+FOLDER = RESULTS / "headlines"
 NEWS, VERSION = "datasets/ruggsea/infini-news-corpus", "7f8fe13b0833c005365b81f1dee7c20b7087769b"  # release v2
 
 MONEY = (r"stocks?|shares|equities|economy|gdp|inflation|interest rates?|rate hikes?|rate cuts?|central bank|exports|"

@@ -10,8 +10,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+ROOT = Path(__file__).resolve().parent
 # Set the DATA_DIR environment variable to load from another folder (the automated test uses made-up data).
-DATA_DIR = Path(os.environ.get("DATA_DIR", Path(__file__).resolve().parent / "Dataset"))
+DATA_DIR = ROOT / os.environ.get("DATA_DIR", "Dataset")
+RESULTS = ROOT / "results"  # saved predictions; not in git
 
 FILES = {
     "Indonesia":   "Jakarta Composite (Yahoo).csv",           # download_data.py
@@ -22,7 +24,7 @@ FILES = {
     "India":       "Nifty 50 (Yahoo).csv",                    # download_data.py; not ASEAN, a benchmark
 }
 MARKETS = list(FILES)
-# The check on markets never looked at (see PLAN_more_inputs.md): all of 2012-2026, nothing held back.
+# The check on markets never looked at (see plans/PLAN_more_inputs.md): all of 2012-2026, nothing held back.
 NEW_FILES = {
     "Korea":     "KOSPI (Yahoo).csv",          # download_data.py new_markets
     "Taiwan":    "TAIEX (Yahoo).csv",
@@ -34,12 +36,14 @@ US_FILE = "S&P 500 (Yahoo).csv"  # download_data.py; 2010-2022 only, for step 5
 US_HOLDOUT_FILE = "S&P 500 holdout (Yahoo).csv"  # download_data.py; 2023 onward, for the holdout only
 OTHERS_FILE = "Other markets (Yahoo).csv"  # download_data.py others; VIX, currencies and Brent oil, for step 9
 NEW_CURRENCY_FILE = "New market currencies (Yahoo).csv"  # download_data.py new_markets
+ETF_FILE = "ETF {} (Yahoo).csv"  # download_data.py etfs; the seven markets with a local ETF that has real daily opens
 
 START = "2012-01-01"          # the same start for every market
 HOLDOUT_START = "2023-03-17"  # 2023-03-17 onward stays untouched until the final check
 
 WEEKEND_SESSIONS_OK = {"India"}  # real special sessions, e.g. Budget day, Diwali Muhurat trading
 MAX_GAP_DAYS = 14                # a return spanning a longer gap is missing data, not a holiday
+BIGGEST_ETF_MOVE = 0.25          # an ETF's bigger daily move is a bad print or an unadjusted split
 
 
 def read_raw(path):
@@ -130,6 +134,19 @@ def bad_prints(close):
     typical = log_close.diff().abs().median()
     around = log_close.rolling(11, center=True, min_periods=6).median()
     return (log_close - around).abs() > 10 * typical
+
+
+def load_etf(market):
+    """Step 17: days with trades, with `ret` (close to close). Unlike an index, an unchanged close is a real price here."""
+    df = pd.read_csv(DATA_DIR / ETF_FILE.format(market), index_col="Date", parse_dates=True)
+    df = df[(df["Volume"] > 0) & df[["Open", "Close"]].notna().all(axis=1)]
+    df["ret"] = np.log(df["Close"]).diff()
+    before = df["Close"].shift()
+    jumps = pd.concat([df["ret"], np.log(df["Open"] / before), np.log(df["Close"] / df["Open"])], axis=1).abs().max(axis=1)
+    df = df[jumps <= BIGGEST_ETF_MOVE].copy()  # India and Japan have two days each in the wrong unit, for example
+    df["day before"] = pd.Series(before.index, index=before.index).shift().reindex(df.index)
+    assert df.index.is_unique and df.index.is_monotonic_increasing and (df[["Open", "Close"]] > 0).all().all()
+    return df
 
 
 def load_vix():

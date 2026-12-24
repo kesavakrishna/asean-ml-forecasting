@@ -1,4 +1,4 @@
-"""Step 10: test 3 again, with the moves and Kim's 12 indicators written below the table. See PLAN_more_inputs.md.
+"""Step 10: test 3 again, with the moves and Kim's 12 indicators written below the table. See plans/PLAN_more_inputs.md.
 
 The new lines are computed from the 20 days shown only, so the wall doesn't change. The wording here is frozen
 with the plan. Test 3's files and saved answers don't change.
@@ -6,9 +6,9 @@ with the plan. Test 3's files and saved answers don't change.
 Run from the project folder, with the Gemma server running (see README.md):
     python -m llm_harness.run_with_indicators pilot   # 3 months of 2016 data, not scored
     python -m llm_harness.run_with_indicators         # the three runs
-    python -m llm_harness.run_with_indicators nemotron [pilot]  # step 12: the same on Nemotron 3.5 Super, on NIM (see PLAN_12.md)
+    python -m llm_harness.run_with_indicators nemotron [pilot]  # step 12: the same on Nemotron 3.5 Super, on NIM (see plans/PLAN_12.md)
     python -m llm_harness.run_with_indicators nemotron planted2  # step 13a: planted tester and its twin on new made-up markets
-    python -m llm_harness.run_with_indicators tool [pilot]       # step 13b: Gemma, with a tool that applies its rule (see PLAN_13.md)
+    python -m llm_harness.run_with_indicators tool [pilot]       # step 13b: Gemma, with a tool that applies its rule (see plans/PLAN_13.md)
 """
 import ctypes
 import math

@@ -1,4 +1,4 @@
-"""Step 15: the same questions to small and large models of two families. See PLAN_15.md.
+"""Step 15: the same questions to small and large models of two families. See plans/PLAN_15.md.
 
 Run from the project folder. The Gemma models need their own llama.cpp server (see README.md):
     python -m llm_harness.run_sizes gemma-1b      # or gemma-12b

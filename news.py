@@ -1,4 +1,4 @@
-"""Step 20: does counting the news help? See PLAN_news.md. Run `python news.py` for the self-check on made-up news."""
+"""Step 20: does counting the news help? See plans/PLAN_news.md. Run `python news.py` for the self-check on made-up news."""
 import numpy as np
 import pandas as pd
 from sklearn.linear_model import LinearRegression, LogisticRegression

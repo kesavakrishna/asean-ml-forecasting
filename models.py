@@ -63,6 +63,15 @@ def pick_by_log_loss(fit, grid, X_train, y_train, X_tune, y_tune):
     return min(grid, key=tune_loss)
 
 
+def run_market(path, run, df):
+    """Load the saved predictions, or run the model once and save them."""
+    if path.exists():
+        return pd.read_pickle(path)
+    preds = run(df)
+    preds.to_pickle(path)
+    return preds
+
+
 def walk_forward(df, fit, grid, make_x=make_features, make_y=up_close_to_close, pick=pick_by_log_loss,
                  test_years=TEST_YEARS):
     """For each test year: pick a setting on the tune year, refit on train + tune with it,

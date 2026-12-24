@@ -1,5 +1,5 @@
 """
-Step 9: do more inputs help the step 4 models? See PLAN_more_inputs.md.
+Step 9: do more inputs help the step 4 models? See plans/PLAN_more_inputs.md.
 
 Four sets of inputs (A: Kim's 12, B: standard extras, C: tsfresh, D: other markets), scored on the same days,
 with test years 2017-2026. Every run is saved, so a stopped run carries on where it left off.
@@ -10,19 +10,22 @@ Run:  python more_inputs.py pilot         # one market, one test year: checks th
 """
 import sys
 import time
-from pathlib import Path
+from collections import Counter
 
+import numpy as np
 import pandas as pd
 from joblib import Parallel, delayed
+from sklearn.metrics import roc_auc_score
 
 from classifiers import CLASSIFIERS, HIDDEN_GRID, fit_classifier, fit_net, pick_net_setting
-from data import NEW_MARKETS, load_all, load_other_moves, load_us
+from data import NEW_MARKETS, RESULTS, load_all, load_other_moves, load_us
+from evaluation import bootstrap_range, holm, mcnemar
 from features import (make_dataset, make_indicators, make_indicators_extended, make_other_markets, make_tsfresh,
                       up_close_to_close, up_open_to_close)
-from models import pick_by_log_loss, walk_forward
+from models import pick_by_log_loss, pooled, walk_forward
 
 TEST_YEARS = range(2017, 2027)
-SAVED = Path("results") / "more_inputs"  # not in git
+SAVED = RESULTS / "more_inputs"
 FALLBACK = 10  # if tsfresh keeps no features, keep the 10 with the smallest p-values
 
 MODELS = {name: (fit_classifier, grid, pick_by_log_loss) for name, grid in CLASSIFIERS.items()}
@@ -131,6 +134,91 @@ def run_all(markets, test_years=TEST_YEARS, folder=SAVED, jobs=8):
                          selections.get((target, market)), test_years)
         for path, (target, s, model, market) in zip(paths, keys))
     return dict(zip(keys, preds))
+
+
+# ---------- scoring: the same code for step 9 and for the check on new markets ----------
+
+def right(p):
+    return (p["p_up"] > 0.5) == p["up"]
+
+
+def together(preds, markets, target, s, model):
+    """One model's predictions on every market, one row per market-day."""
+    return pd.concat([preds[target, s, model, m].assign(market=m) for m in markets])
+
+
+def against_a(preds, markets, target, s, model):
+    """One model with set s against the same model with set A, on the same days."""
+    a, b = together(preds, markets, target, "A", model), together(preds, markets, target, s, model)
+    assert a.index.equals(b.index) and (a["market"] == b["market"]).all()  # the same days
+    only_b, only_a, p = mcnemar(b["up"], b["p_up"] > 0.5, a["p_up"] > 0.5)
+    daily = pd.DataFrame({"up": b["up"], "a": a["p_up"], "b": b["p_up"]})
+    auc_gain = lambda f: roc_auc_score(f["up"], f["b"]) - roc_auc_score(f["up"], f["a"])
+    low, high = bootstrap_range(daily, auc_gain)
+    return {"accuracy gain, points": 100 * (right(b).mean() - right(a).mean()), "AUC gain": auc_gain(daily),
+            "AUC gain, low": low, "AUC gain, high": high,
+            "days only it was right": only_b, "days only A was right": only_a, "p": p}
+
+
+def better_than_a(preds, markets, target, sets):
+    """against_a for every model with each of these sets. Holm is over the whole table."""
+    table = pd.DataFrame({(s, model): against_a(preds, markets, target, s, model) for s in sets for model in MODELS}).T
+    table["p (Holm)"] = holm(table["p"])
+    return table
+
+
+def edges(preds):
+    """Each run's accuracy minus the fair bar, in points. Holm is over all runs with the same target and set."""
+    rows = []
+    for (target, s, model, market), p in preds.items():
+        scores = pooled(p)
+        rows.append({"target": target, "set": s, "model": model, "market": market,
+                     "gain": scores["accuracy %"] - scores["fair bar %"], "p": scores["p vs fair"]})
+    edge = pd.DataFrame(rows)
+    edge["p (Holm)"] = edge.groupby(["target", "set"])["p"].transform(holm)
+    return edge
+
+
+def gain_by_period(preds, markets):
+    """Accuracy gain over set A, in points, averaged over the seven models."""
+    rows = {}
+    for target, s in [(target, s) for target, sets in RUNS.items() for s in sets if s != "A"]:
+        for period, years in {"2017-2022": range(2017, 2023), "2023-2026": range(2023, 2027)}.items():
+            gains = []
+            for model in MODELS:
+                a, b = together(preds, markets, target, "A", model), together(preds, markets, target, s, model)
+                keep = a["year"].isin(years)
+                gains.append(100 * (right(b)[keep].mean() - right(a)[keep].mean()))
+            rows[f"{s}, {target}", period] = np.mean(gains)
+    return pd.Series(rows).unstack()
+
+
+def tsfresh_kept(markets):
+    """How often no tsfresh feature passed, how many passed otherwise, and how often each was kept."""
+    rows, kept = {}, Counter()
+    for m in markets:
+        chosen = pd.read_pickle(SAVED / f"tsfresh_selection_close_to_close_{m}.pkl".replace(" ", "_"))
+        passed = [len(cols) for cols, fell_back in chosen.values() if not fell_back]
+        rows[m] = {"cutoffs": len(chosen), "fell back to the top 10": sum(f for _, f in chosen.values()),
+                   "features passing, median": np.median(passed) if passed else np.nan,
+                   "features passing, most": max(passed) if passed else np.nan}
+        kept.update(c for cols, _ in chosen.values() for c in cols)
+    return pd.DataFrame(rows).T, kept
+
+
+def timing_check(markets):
+    """Set D's moves against the overnight gap (known at the open), day t's own trading, and day t+1."""
+    us, others = load_us(include_holdout=True), load_other_moves()
+    rows = {}
+    for m, df in markets.items():
+        X = make_other_markets(df, us, others, m)
+        real_open = df["Open"] != df["Close"].shift(1)
+        gap = np.log(df["Open"] / df["Close"].shift(1)).where(real_open)
+        after_open = np.log(df["Close"] / df["Open"]).where(real_open)
+        for move in ["us_ret", "vix_move", "fx_move", "oil_move"]:
+            rows[move, m] = {"with the overnight gap": X[move].corr(gap), "with day t after the open": X[move].corr(after_open),
+                             "with day t+1 (should be about 0)": X[move].corr(df["ret"].shift(-1))}
+    return pd.DataFrame(rows).T
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-"""Step 20: count each country's news per day, from GDELT's free daily files. See PLAN_news.md.
+"""Step 20: count each country's news per day, from GDELT's free daily files. See plans/PLAN_news.md.
 
     python news_data.py          # about 45 GB of downloads; only the counts are kept. A stopped run carries on
 
@@ -10,12 +10,13 @@ import time
 import urllib.error
 import urllib.request
 import zipfile
-from pathlib import Path
 
 import pandas as pd
 from joblib import Parallel, delayed
 
-FOLDER = Path("results") / "news"
+from data import RESULTS
+
+FOLDER = RESULTS / "news"
 URL = "https://data.gdeltproject.org/events/{day:%Y%m%d}.export.CSV.zip"
 FIRST, LAST = "2013-04-01", "2026-10-23"
 COUNTRIES = {"ID": "Indonesia", "MY": "Malaysia", "RP": "Philippines", "SN": "Singapore", "TH": "Thailand",

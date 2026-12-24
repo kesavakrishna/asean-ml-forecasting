@@ -149,6 +149,16 @@ def pick_gru_vol_setting(fit, hidden_sizes, X_train, y_train, X_tune, y_tune, se
 
 # ---------- scoring ----------
 
+def squared_error(preds):
+    """Daily squared error, lower is better."""
+    return (preds["predicted"] - preds["actual"]) ** 2
+
+
+def r2(preds, column="predicted"):
+    """1 = perfect, 0 = no better than the average so far."""
+    return 1 - ((preds[column] - preds["actual"]) ** 2).sum() / ((preds["average_so_far"] - preds["actual"]) ** 2).sum()
+
+
 def qlike(preds):
     """Daily QLIKE, lower is better: how far off the variance is in relative terms, like "2x too high"."""
     ratio = np.exp(2 * (preds["actual"] - preds["predicted"]))  # actual variance / predicted variance
@@ -156,11 +166,10 @@ def qlike(preds):
 
 
 def vol_scores(preds, baseline):
-    """R2 against the average so far (1 = perfect, 0 = no better than it), and a paired test against `baseline`."""
+    """R2, the average size of the error, and a paired test against `baseline`."""
     error = preds["predicted"] - preds["actual"]
-    error_of_average = preds["average_so_far"] - preds["actual"]
     return {
-        "R2": 1 - (error ** 2).sum() / (error_of_average ** 2).sum(),
+        "R2": r2(preds),
         "RMSE": np.sqrt((error ** 2).mean()),
         "p vs baseline": diebold_mariano(error, baseline - preds["actual"]),
     }

@@ -1,4 +1,4 @@
-"""Step 18: does a model follow the rule it names outside markets? See PLAN_18.md.
+"""Step 18: does a model follow the rule it names outside markets? See plans/PLAN_18.md.
 
 Run from the project folder. Gemma needs its llama.cpp server (see README.md):
     python -m llm_harness.other_tasks gemma-4b            # or gemma-1b, gemma-12b, nemotron-30b, nemotron-120b, nemotron-550b

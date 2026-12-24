@@ -1,5 +1,5 @@
 """
-Step 11: looking inside Gemma (see PLAN_11.md and PLAN_11b.md). Runs in venv_gpu, which has GPU PyTorch.
+Step 11: looking inside Gemma (see plans/PLAN_11.md and plans/PLAN_11b.md). Runs in venv_gpu, which has GPU PyTorch.
 
 Every question and reply from step 10 is saved, so a question can be replayed exactly:
 the model is fed the question and its own reply up to the answer word, and we read what it does there.
@@ -276,7 +276,7 @@ def t3_check(layers=(15, 20, 25, 30)):
     print(result.round(3).to_string())
 
 
-# ---------- step 11b (PLAN_11b.md), stage 2: steering at the answer position ----------
+# ---------- step 11b (plans/PLAN_11b.md), stage 2: steering at the answer position ----------
 
 STEER_LAYER = 17  # hidden_states[17], the output of decoder layer 16: where T1 first reaches 90%
 STRENGTHS = [-4, -2, -1, -0.5, 0.5, 1, 2, 4]  # times the vector's own length
@@ -325,7 +325,7 @@ def steered_answers(model, tokenizer, row, conditions):
     "up" or "down" is still the most likely next token.
 
     One full pass per condition. A cached one-token pass would be much faster, but 8-bit rounds a token run alone
-    differently from the same token in a full pass, so its answers don't match (see PLAN_11b.md).
+    differently from the same token in a full pass, so its answers don't match (see plans/PLAN_11b.md).
     """
     ids = tokenizer(up_to_answer(tokenizer, row), return_tensors="pt", add_special_tokens=False).input_ids.to(model.device)
     up, down = (tokenizer.encode(word, add_special_tokens=False)[0] for word in ("up", "down"))
@@ -567,7 +567,7 @@ def read_inputs():
     print(f"saved -> {OUT / 'stage4_inputs.npz'}")
 
 
-# Each attempt's edit. The reasons are in weight_edits.md.
+# Each attempt's edit. The reasons are in plans/weight_edits.md.
 HEAD_EDITS = {  # {(layer, head): the number its output weights are multiplied by}
     1: {(23, 2): 3, (23, 3): -1, (26, 0): -1, (31, 2): 3, (31, 3): -1},
     2: {(27, 6): 9.5, (29, 0): -5.5, (31, 2): 3.5, (33, 3): 5.5, (33, 7): -2},
@@ -668,7 +668,7 @@ def try_edit(attempt, which="build", control=False):
     name = f"edit {attempt}" + (" random" if control else "")
     save_answers(OUT / f"stage4_{which}_{attempt}{'_random' if control else ''}.csv", rows, model, tokenizer, {name: None})
 
-# ---------- step 11c: does it follow its rule when it picks the rule itself? (see PLAN_11c.md) ----------
+# ---------- step 11c: does it follow its rule when it picks the rule itself? (see plans/PLAN_11c.md) ----------
 
 RULES = ["follow the 1-day move", "reverse the 1-day move", "follow the 5-day move", "reverse the 5-day move",
          "follow the 20-day move", "reverse the 20-day move", "none of these"]  # step 10's menu
@@ -729,7 +729,7 @@ def free_rules(version, which="score"):
     save_answers(OUT / f"step11c_{which}_{version}.csv", rows, model, tokenizer, {version: None}, answers=free_rule)
 
 
-# ---------- step 13c: do the edits change the evidence it cites? (see PLAN_13.md) ----------
+# ---------- step 13c: do the edits change the evidence it cites? (see plans/PLAN_13.md) ----------
 
 CITED = re.compile(r'"day":\s*(-?\d+),\s*"field":\s*"(\w+)",\s*"value":\s*(-?[\d.]+)')
 
@@ -815,7 +815,7 @@ def written_evidence(version, most=20):
         print(f"{n + 1} of {len(picks)} left", flush=True)
 
 
-# ---------- step 14: the edits as llama.cpp adapters, for whole replies (see PLAN_14.md) ----------
+# ---------- step 14: the edits as llama.cpp adapters, for whole replies (see plans/PLAN_14.md) ----------
 
 def save_adapter(version):
     """Edit 6 ("edit") or its random control ("random") as a PEFT LoRA, so llama.cpp's converter can read it.

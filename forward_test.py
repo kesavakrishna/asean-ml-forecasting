@@ -1,6 +1,6 @@
 """
 The forward test: step 9's models, frozen now, scored on days that didn't exist when they were trained.
-See PLAN_clean_checks.md.
+See plans/PLAN_clean_checks.md.
 
 Run:  python forward_test.py freeze   # now: train on every day to 2026-10-23, save the models and their hashes
       python forward_test.py score    # late 2027, with DATA_DIR=Dataset/forward (see the README)

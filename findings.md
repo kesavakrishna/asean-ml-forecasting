@@ -3,6 +3,7 @@
 The full results behind the [README](README.md), in the order the work was done. Each section gives the setup, the tables and what they show.
 
 - [Data notes](#data-notes)
+- [Step 1 findings: the original data](#step-1-findings-the-original-data)
 - [Step 2 findings: walk-forward baselines](#step-2-findings-walk-forward-baselines)
 - [Step 3 findings: logistic regression](#step-3-findings-logistic-regression)
 - [Step 4 findings: the paper's setup](#step-4-findings-the-papers-setup)
@@ -37,6 +38,164 @@ The sources and the two periods are in the [README](README.md#data).
   - The PSEi replaces the FTSE Philippines index used before. It's a different index, with real Open/High/Low data. Its daily returns correlate 0.976 with the old file's.
 - **India second-source check:** "same as yesterday" scores the same in both sources (56.9% in 2021, 59.3% in 2022), so the persistence isn't a data error.
 - Step 1 (the EDA) was done on the original Investing.com files, and `eda.ipynb` still reads those.
+
+## Step 1 findings: the original data
+
+The six original daily index files (Investing.com exports, to March 2023), in `eda.ipynb`. Later steps use other files for most markets (see [Data notes](#data-notes)), so these numbers describe the original ones only.
+
+- The files hold raw daily index levels (Open/High/Low/Close), Jan 2012 – Mar 2023. The Philippines file has only real closing prices.
+- There are three data problems: Singapore is missing May–Dec 2020, there are holiday/weekend filler rows, and Indonesia (8 rows) and Malaysia (1 row) have impossible High/Low values. The cleaning step handles all three. For now, Singapore's missing months are dropped.
+- Returns have fat tails and are skewed to the downside. Yesterday's return tells you almost nothing about today's.
+- 51–54% of days are up in each market, so the up/down classes are close to balanced.
+- On a common test period (2021-01-01 onward), simple guessing scores **51.5–53.3% accuracy** in the ASEAN markets and **57.9% in India**. Balanced accuracy and MCC, which the up/down balance can't inflate, show the guesses have no real skill outside India.
+
+### What's in the files
+
+| Market | Index | Rows | Start | End | O=H=L=C rows % |
+|---|---|---|---|---|---|
+| Indonesia | Jakarta Composite | 2,747 | 2012-01-02 | 2023-03-16 | 0.4 |
+| Malaysia | FTSE Bursa Malaysia KLCI | 2,762 | 2012-01-03 | 2023-03-16 | 0.5 |
+| Philippines | FTSE Philippines | 2,922 | 2012-01-03 | 2023-03-15 | 99.4 |
+| Singapore | FTSE Straits Times | 2,695 | 2012-01-03 | 2023-03-16 | 0.9 |
+| Thailand | SET Index | 2,732 | 2012-01-04 | 2023-03-16 | 0.0 |
+| India | Nifty 50 | 3,277 | 2010-01-04 | 2023-03-16 | 0.0 |
+
+- **Raw, unprocessed prices.** Each row is one day's index level: Open, High, Low, Close. There is no volume column and no adjusted close.
+- **The date column mixes two formats** (`01-03-2012` and `03/15/2023`). Both are month-first.
+- **O=H=L=C rows %** is the share of rows where all four prices are identical, which never happens on a real trading day.
+  - Indonesia, Malaysia, Singapore: every such row is a holiday/weekend filler row that repeats the previous close.
+  - Philippines: the file only records the close and copies it into Open/High/Low. 2,703 of these rows are real trading days and 201 are filler rows.
+- **India is not an ASEAN market.** It's included as a benchmark and starts two years earlier.
+
+![Index levels](figures/eda_prices.png)
+
+### Data quality
+
+| Market | Duplicate dates | Weekend rows | Gaps > 5 days | Longest gap (days) | Unchanged closes | Longest frozen run | Bad OHLC rows |
+|---|---|---|---|---|---|---|---|
+| Indonesia | 0 | 10 | 11 | 12 | 14 | 2 | 8 |
+| Malaysia | 0 | 12 | 3 | 6 | 18 | 1 | 1 |
+| Philippines | 0 | 15 | 0 | 5 | 201 | 4 | 0 |
+| Singapore | 0 | 0 | 1 | 202 | 23 | 1 | 0 |
+| Thailand | 0 | 0 | 6 | 6 | 1 | 1 | 0 |
+| India | 0 | 12 | 1 | 6 | 3 | 1 | 0 |
+
+**Clean:**
+- There are no duplicate dates.
+- Prices never stay frozen for long stretches. The longest is 4 repeated days, over Philippine holidays.
+- Every extreme daily move is real. They are concentrated in the March 2020 COVID crash, e.g. Philippines −14.5% on 2020-03-19 and India −13.9% on 2020-03-23.
+
+**Problems and how they're handled:**
+
+| Issue | Where | Handling |
+|---|---|---|
+| **Missing data:** 2020-05-19 → 2020-12-07 (202 days). Left in, it shows up as a fake +8.7% one-day return. | Singapore | Drop any return that spans a gap of more than 14 days |
+| **Filler rows:** the same close as the day before, on holidays and weekends. Indonesia, Malaysia and the Philippines share the same 2014 weekend dates. | Mostly Philippines (201) | Drop rows whose close is unchanged from the previous day |
+| **Impossible rows:** High below Open/Close, or Low above them. All are off by less than 0.5%. | Indonesia (8), Malaysia (1) | Widen High/Low so they contain Open and Close |
+| **No daily range:** High = Low on every trading day, because only the close is real | Philippines (2,703) | Can't be fixed from this file. Indicators that divide by High − Low (e.g. the A/D oscillator) are undefined for this market |
+| **Long closures:** 10–12 days around Eid. | Indonesia | Kept. Real market closures |
+| **Weekend rows** | India (12) | Kept. Real special sessions (e.g. Budget day, Diwali Muhurat trading) |
+
+After cleaning, the checks come back clean: no filler rows, no impossible rows, and the only weekend rows left are India's real sessions.
+
+### Returns
+
+Daily log returns after cleaning, log(Close today / Close yesterday):
+
+| Market | Days | Mean % | Std % | Ann. vol % | Skew | Excess kurtosis | Min % | Max % | Lag-1 autocorr |
+|---|---|---|---|---|---|---|---|---|---|
+| Indonesia | 2,732 | 0.020 | 1.01 | 16.0 | −0.26 | 7.0 | −6.8 | 9.7 | 0.047 |
+| Malaysia | 2,743 | −0.003 | 0.67 | 10.6 | −0.18 | 8.5 | −5.4 | 6.6 | 0.016 |
+| Philippines | 2,720 | 0.015 | 1.24 | 19.7 | −1.10 | 12.5 | −14.5 | 7.4 | 0.013 |
+| Singapore | 2,670 | 0.003 | 0.80 | 12.7 | −0.58 | 9.3 | −7.6 | 5.9 | −0.022 |
+| Thailand | 2,730 | 0.015 | 0.97 | 15.4 | −1.33 | 18.1 | −11.4 | 7.7 | −0.015 |
+| India | 3,273 | 0.036 | 1.09 | 17.3 | −0.92 | 13.3 | −13.9 | 8.4 | 0.011 |
+
+- **Drift is tiny compared with the noise.** The average daily return is a few hundredths of a percent, while the typical daily move is 0.7–1.2%.
+- **Volatility differs by market.** Malaysia is the calmest (10.6% a year) and the Philippines the most volatile (19.7%).
+- **Fat tails.** Excess kurtosis is 7–18, where a normal distribution would be 0. Extreme days happen far more often than a bell curve predicts.
+- **Downside skew.** The big down days are larger than the big up days, most of all in Thailand, the Philippines and India.
+- **Little day-to-day memory.** The correlation between today's and yesterday's return (lag-1 autocorrelation) is between −0.02 and 0.05.
+- **Volatility clusters.** Calm and turbulent periods each last for a while: mid-2013, August 2015 and, above all, March 2020.
+
+![Daily log returns](figures/eda_returns.png)
+
+![Return distributions vs normal](figures/eda_return_hist.png)
+
+### Share of up days (%)
+
+| Year | Indonesia | Malaysia | Philippines | Singapore | Thailand | India |
+|---|---|---|---|---|---|---|
+| 2010 | – | – | – | – | – | 54.6 |
+| 2011 | – | – | – | – | – | 43.3 |
+| 2012 | 55.5 | 59.0 | 56.1 | 55.2 | 59.8 | 56.0 |
+| 2013 | 54.5 | 53.4 | 57.3 | 53.8 | 53.9 | 50.4 |
+| 2014 | 58.7 | 52.2 | 56.4 | 52.0 | 57.1 | 58.4 |
+| 2015 | 52.5 | 48.0 | 53.8 | 46.4 | 45.7 | 48.8 |
+| 2016 | 57.3 | 50.4 | 50.2 | 47.2 | 58.6 | 52.8 |
+| 2017 | 55.9 | 51.9 | 55.6 | 51.2 | 56.0 | 56.3 |
+| 2018 | 51.2 | 52.7 | 46.5 | 47.8 | 51.4 | 54.1 |
+| 2019 | 52.7 | 46.3 | 52.1 | 50.8 | 49.2 | 53.1 |
+| 2020 | 52.5 | 51.2 | 50.4 | 45.5 | 51.9 | 59.1 |
+| 2021 | 53.0 | 49.4 | 52.4 | 54.5 | 53.5 | 55.6 |
+| 2022 | 52.0 | 47.3 | 52.2 | 54.8 | 52.7 | 50.0 |
+| 2023* | 50.9 | 38.8 | 47.1 | 39.2 | 36.5 | 38.5 |
+| **All** | **54.1** | **50.9** | **52.9** | **50.9** | **53.3** | **53.0** |
+
+\* 2023 covers January–March only.
+
+- **Slightly more up days than down days overall.** Indonesia has the highest share and Malaysia and Singapore the lowest.
+- **The share swings by year,** from about 46% to 60%. It fell below 50% in most markets in 2015 and early 2023.
+
+### How good is guessing?
+
+These are three rules that predict whether today closes higher than yesterday without using any model:
+- **Always up / always down:** predict the same direction every day.
+- **Same as yesterday:** predict that today moves in the same direction as yesterday.
+
+Every market is tested on the same days: **2021-01-01 to the end of the data**.
+
+Each guess gets three scores:
+- **Accuracy:** the share of days called right. The up/down balance can fool it. In Malaysia only 47.5% of test days were up, so "always down" scores 52.5%.
+- **Balanced accuracy:** the average of the hit rate on up days and the hit rate on down days. Any constant guess scores exactly 50%.
+- **MCC (Matthews correlation coefficient):** the correlation between guesses and outcomes, from −1 to 1. 0 means no skill.
+
+| Market | Always up: accuracy | Always down: accuracy | Same as yesterday: accuracy | Same as yesterday: balanced acc. | Same as yesterday: MCC |
+|---|---|---|---|---|---|
+| Indonesia | 52.4 | 47.6 | 46.2 | 46.0 | −0.08 |
+| Malaysia | 47.5 | 52.5 | 51.6 | 51.5 | 0.03 |
+| Philippines | 51.9 | 48.1 | 49.5 | 49.4 | −0.01 |
+| Singapore | 53.3 | 46.7 | 48.0 | 47.8 | −0.04 |
+| Thailand | 51.5 | 48.5 | 51.3 | 51.3 | 0.03 |
+| India | 51.5 | 48.5 | 57.9 | 57.8 | 0.16 |
+
+The constant guesses always score 50% balanced accuracy and an MCC of 0, so those columns are left out.
+
+**Bar to beat** (the best guess on each score):
+
+| Market | Accuracy % | Balanced acc. % | MCC |
+|---|---|---|---|
+| Indonesia | 52.4 | 50.0 | 0.00 |
+| Malaysia | 52.5 | 51.5 | 0.03 |
+| Philippines | 51.9 | 50.0 | 0.00 |
+| Singapore | 53.3 | 50.0 | 0.00 |
+| Thailand | 51.5 | 51.3 | 0.03 |
+| India | 57.9 | 57.8 | 0.16 |
+
+- **In the ASEAN markets, guessing has no real skill.** Accuracy reaches 51.5–53.3% only because of the up/down balance. Balanced accuracy stays at 50–51.5% and MCC at 0.03 or below.
+- **India's "same as yesterday" result is the strongest effect in the data.** It holds on balanced accuracy and MCC too, but treat it with caution until a second data source confirms it.
+  - In the test period, the correlation between today's and yesterday's return is 0.056, higher than the full-sample 0.011.
+  - Big moves don't explain it. Days that repeated yesterday's direction moved 0.78% on average, and days that reversed it moved 0.75%.
+- **Report every model's accuracy, balanced accuracy and MCC** next to these numbers, on the same test period.
+
+### Implications for modelling
+
+- **Model returns or up/down direction, not price levels.** Price levels follow a trend, so even a simple guess scores well on them.
+- **Apply the cleaning step before building features:** drop unchanged-close rows, widen High/Low to contain Open and Close, and drop returns that span gaps of more than 14 days.
+- **Philippines:** with this file, use only features built from the close. Indicators that divide by High − Low won't work.
+- **Use one calendar cutoff (2021-01-01) for every market, never a random split** (step 2 went further: six test years). Report accuracy, balanced accuracy and MCC next to the baselines above.
+
+**Every open item from this step is closed** (see [Data notes](#data-notes)): a PSEi file with real Open/High/Low prices replaced the FTSE Philippines, Yahoo filled Singapore's missing months, India's result was checked against a second source, and the data now runs to October 2026.
 
 ## Step 2 findings: walk-forward baselines
 
@@ -733,7 +892,7 @@ The weights on each average, for the GRU's forecasts and for a line fitted to th
 
 ## Step 9 findings: more inputs (added after looking)
 
-**The question:** the paper's 12 indicators gave no edge. Do more indicators, automatic features, or other markets' moves do better? The plan and expected results were committed before the runs ([PLAN_more_inputs.md](PLAN_more_inputs.md), [`aff8c18`](https://github.com/kesavakrishna/asean-ml-forecasting/commit/aff8c18)). It was chosen after seeing steps 1–8, so it is labelled "added after looking".
+**The question:** the paper's 12 indicators gave no edge. Do more indicators, automatic features, or other markets' moves do better? The plan and expected results were committed before the runs ([PLAN_more_inputs.md](plans/PLAN_more_inputs.md), [`aff8c18`](https://github.com/kesavakrishna/asean-ml-forecasting/commit/aff8c18)). It was chosen after seeing steps 1–8, so it is labelled "added after looking".
 
 **Setup:**
 - **Four sets of inputs:**
@@ -813,7 +972,7 @@ Step 9 and the check on new markets left three results marked "not looked into".
 
 ## Volatility on the new markets (added after looking)
 
-**The question:** does step 7's volatility result hold on markets it was never tried on? The plan and expected results were committed before any of these ranges was looked at ([PLAN_clean_checks.md](PLAN_clean_checks.md)). Step 7's code and settings, unchanged: Korea, Taiwan, Hong Kong and Japan, test years 2017–2026, run once.
+**The question:** does step 7's volatility result hold on markets it was never tried on? The plan and expected results were committed before any of these ranges was looked at ([PLAN_clean_checks.md](plans/PLAN_clean_checks.md)). Step 7's code and settings, unchanged: Korea, Taiwan, Hong Kong and Japan, test years 2017–2026, run once.
 
 **R², all ten test years** (GRU shows the range over three seeds; p-values are against HAR on squared errors, Holm over 24):
 
@@ -842,7 +1001,7 @@ Full tables, including each GRU seed and HAR's R² by year, are in `new_markets_
 
 ## Step 16 findings: holding less before big days (added after looking)
 
-**The question:** volatility is predictable, so does holding less of the index before big days give a smoother ride? The plan was committed first ([PLAN_trading.md](PLAN_trading.md)). Ten markets, 2017–2026, index returns without dividends.
+**The question:** volatility is predictable, so does holding less of the index before big days give a smoother ride? The plan was committed first ([PLAN_trading.md](plans/PLAN_trading.md)). Ten markets, 2017–2026, index returns without dividends.
 
 **Holding less before big days didn't make a smoother ride for the return it gave up.** It fails the plan's test.
 
@@ -874,7 +1033,7 @@ Full tables are in `volatility_sizing.ipynb`.
 - **Taiwan shows why index opens can't be trusted.** On the index the model is 7 points above the fair bar and seems to earn 0.17% a day. On the ETF it is level with the bar and loses money. That is what a stale open does.
 - **India's ETF can't be used.** Its recorded open is often the day's exact high (up to 69% of days in 2021), and its average open-to-close move is −0.75% against the index's −0.06%. Nobody could trade at those prices, so its "significant" result means nothing.
 - **Korea and Japan aren't following the US. They bounce** (added after looking). The model buys there after bad US nights, on average −1.5% and −1.2%, as if the open had fallen too far. It buys on few days: 382 and 505 in ten years. Korea's 0.16% has a range of 0.02 to 0.31, and 0.10% without its best five days. Japan's 0.08% is below a 0.1% cost.
-- **Don't trade on this.** It wasn't the effect the plan was looking for, it is the best of seven markets on years already seen, and it needs a fill at the exact opening price on the wildest mornings. It gets one clean check with the 2027 data ([PLAN_trading.md](PLAN_trading.md)).
+- **Don't trade on this.** It wasn't the effect the plan was looking for, it is the best of seven markets on years already seen, and it needs a fill at the exact opening price on the wildest mornings. It gets one clean check with the 2027 data ([PLAN_trading.md](plans/PLAN_trading.md)).
 
 Full tables are in `etf_opens.ipynb`.
 
@@ -882,7 +1041,7 @@ Step 18 is about language models, so it is in [llm_harness/](llm_harness/README.
 
 ## Step 19 findings: ready-made forecasting models (added after looking)
 
-**The question:** two ready-made models, Chronos-2 (Amazon) and TimesFM 2.5 (Google), were trained on many kinds of time series. Do they predict tomorrow's range better than HAR, without training on our data? The plan was committed first ([PLAN_ready_made.md](PLAN_ready_made.md)). The clean days, 1 Nov 2025 to 23 Oct 2026, come after both models were released.
+**The question:** two ready-made models, Chronos-2 (Amazon) and TimesFM 2.5 (Google), were trained on many kinds of time series. Do they predict tomorrow's range better than HAR, without training on our data? The plan was committed first ([PLAN_ready_made.md](plans/PLAN_ready_made.md)). The clean days, 1 Nov 2025 to 23 Oct 2026, come after both models were released.
 
 **Less squared error than HAR**, over 10 markets:
 
@@ -915,7 +1074,7 @@ Full tables are in `ready_made.ipynb`.
 
 ## Step 20 findings: counting the news (added after looking)
 
-**The question:** does counting each country's news, instead of asking an AI to read it, help predict the size or direction of the next move? The plan was committed first ([PLAN_news.md](PLAN_news.md)). Six numbers per day (how many articles, their average tone and the share that is very negative, for all news and for money news) are added to HAR and to the US move, in 10 markets, 2017–2026.
+**The question:** does counting each country's news, instead of asking an AI to read it, help predict the size or direction of the next move? The plan was committed first ([PLAN_news.md](plans/PLAN_news.md)). Six numbers per day (how many articles, their average tone and the share that is very negative, for all news and for money news) are added to HAR and to the US move, in 10 markets, 2017–2026.
 
 | Expectation from the plan | What happened |
 |---|---|
@@ -936,7 +1095,7 @@ Full tables are in `news.ipynb`.
 
 ## Step 21 findings: real financial headlines (added after looking)
 
-**The question:** step 20's news data was too poor to settle whether news helps. This is real data: 2 million financial headlines, Jan 2017 to 10 Apr 2026, each with the second it was collected ([INFINI-NEWS](https://huggingface.co/datasets/ruggsea/infini-news-corpus)). Do the night's headlines say anything about the next day, beyond the US move? The plan was committed first ([PLAN_headlines.md](PLAN_headlines.md)).
+**The question:** step 20's news data was too poor to settle whether news helps. This is real data: 2 million financial headlines, Jan 2017 to 10 Apr 2026, each with the second it was collected ([INFINI-NEWS](https://huggingface.co/datasets/ruggsea/infini-news-corpus)). Do the night's headlines say anything about the next day, beyond the US move? The plan was committed first ([PLAN_headlines.md](plans/PLAN_headlines.md)).
 
 **No AI model reads them,** because it might remember what happened. A straight line on word counts learns which words go with up days and which with down days, always from earlier years. For India it learned "sensex crashes", "tanks" and "selloff" against "zooms", "rallies" and "bullish".
 
@@ -992,7 +1151,7 @@ Bold: significantly better than HAR (p < 0.05, not adjusted for the number of te
 - **Alone, HAR + last moves saves almost nothing since Nov 2025,** 0.4% (p = 0.79).
 - **How much falls matter:** after a 2% US fall, the next day's range is 10–21% bigger than after a 2% US rise. For the market's own last move it's 10–36%. This is a known effect that our HAR just didn't know about.
 - **It's about the size of moves.** Step 16 showed that forecasting size well didn't make money.
-- **Both were found after looking.** They get one check on 2027's days, against plain HAR, with the rule fixed now ([PLAN_headlines.md](PLAN_headlines.md)).
+- **Both were found after looking.** They get one check on 2027's days, against plain HAR, with the rule fixed now ([PLAN_headlines.md](plans/PLAN_headlines.md)).
 
 **So the news idea is settled, for this kind of data.** The headlines say very clearly what just happened. They don't say what happens next, beyond what prices already say. Someone reading whole articles might still find more.
 
@@ -1000,7 +1159,7 @@ Full tables are in `headlines.ipynb`.
 
 ## Step 22 findings: the VIX (added after looking)
 
-**The question:** the VIX is the US market's own forecast of how much it will move. Does its level help with the *size* of the next move, on top of step 21's HAR + last moves? A published test found that US volatility, much of it from the VIX, helps in 17 foreign markets. The plan was committed first ([PLAN_vix.md](PLAN_vix.md)).
+**The question:** the VIX is the US market's own forecast of how much it will move. Does its level help with the *size* of the next move, on top of step 21's HAR + last moves? A published test found that US volatility, much of it from the VIX, helps in 17 foreign markets. The plan was committed first ([PLAN_vix.md](plans/PLAN_vix.md)).
 
 | Expectation from the plan | What happened |
 |---|---|

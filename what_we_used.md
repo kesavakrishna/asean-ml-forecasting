@@ -9,7 +9,7 @@ One page to come back to later. The full tables are in [findings.md](findings.md
 
 ## What it found, step by step
 
-**Markets**
+**Markets** (in `notebooks/`)
 
 | Step | Question | Answer | Where |
 |---|---|---|---|
@@ -20,10 +20,10 @@ One page to come back to later. The full tables are in [findings.md](findings.md
 | 4b | How do you get 90%? | By mistake: leave out the one-day lag | `common_mistakes.ipynb` |
 | 5 | Does last night's US move help? | Yes, 58–61% close to close. But it's already in the price when the market opens | `us_overnight.ipynb` |
 | 6 | Is a neural network (GRU) better? | No | `sequence_model.ipynb` |
-| 7 | Can the *size* of the next move be predicted? | Yes. Three averages and a straight line (HAR) do it best | `volatility.ipynb` |
-| 8 | Does it hold on data opened only once? | Mostly: 5 of 7 written-down expectations | `holdout.ipynb` |
+| 7 | Can the *size* of the next move be predicted? | Yes. Three averages and a straight line (HAR) do it best, on four new markets too | `volatility.ipynb`, `new_markets_volatility.ipynb` |
+| 8 | Does it hold on data opened only once? | Mostly: 5 of 7 written-down expectations | `holdout.ipynb`, `holdout_checks.ipynb` |
 | – | Did the GRU learn HAR's averages by itself? | They're in there, but an untrained GRU has them too | `gru_probes.ipynb` |
-| 9 | Do more inputs help? | 20 more indicators and 777 automatic features: no. Other markets' moves: yes, but that's the US move again. The same on four new markets | `more_inputs.ipynb`, `new_markets.ipynb` |
+| 9 | Do more inputs help? | 20 more indicators and 777 automatic features: no. Other markets' moves: yes, but that's the US move again. The same on four new markets | `more_inputs.ipynb`, `new_markets.ipynb`, `loose_ends.ipynb` |
 | 16 | Does holding less before big days pay? | No: it lost more return than risk | `volatility_sizing.ipynb` |
 | 17 | Does the US move work at prices you can trade? | No. Taiwan's edge was an old opening price | `etf_opens.ipynb` |
 | 19 | Can a ready-made forecasting model beat HAR? | A little: averaged with HAR, 1.4–2.0% less error | `ready_made.ipynb` |
@@ -31,15 +31,15 @@ One page to come back to later. The full tables are in [findings.md](findings.md
 | 21 | Do 2 million real financial headlines help? | Not with the direction. They helped with the size, but only by saying that markets had just fallen. Telling HAR that directly, from prices, made it better | `headlines.ipynb` |
 | 22 | Does the VIX help with the size of the next move? | No. It helped in 2020, when every market panicked, but misled when Korea and Taiwan had their own storm in 2026 | `vix.ipynb` |
 
-**Language models**
+**Language models** (in `llm_harness/notebooks/`)
 
 | Step | Question | Answer | Where |
 |---|---|---|---|
-| – | Can they predict the next day? | No: a coin flip for Gemma 4B, Llama 2 7B and Nemotron 120B | `accuracy.ipynb`, `accuracy_llama2.ipynb` |
+| – | Can they predict the next day? | No: a coin flip for Gemma 4B, Llama 2 7B and Nemotron 120B | `accuracy.ipynb` |
 | – | Are their reasons real? | Not Gemma 4B's: changing the move its rule uses matters no more than changing another | `reasoning.ipynb` |
 | – | Do they learn from a monthly scorecard? | No | `feedback.ipynb` |
 | 10 | Does writing out the direction of each move help? | No. Gemma then copies the last move | `with_indicators.ipynb` |
-| 11 | Can Gemma 4B be made to follow its own rule? | Yes. By steering (59%), a small fine-tune (99.8%) or a calculated weight edit (96.3%), from 32% | `steering.ipynb`, `weight_edits.ipynb`, `rule_choice.ipynb` |
+| 11 | Can Gemma 4B be made to follow its own rule? | Yes. By steering (59%), a small fine-tune (99.8%) or a calculated weight edit (96.3%), from 32% | `inside.ipynb`, `steering.ipynb`, `weight_edits.ipynb`, `rule_choice.ipynb` |
 | 12 | Does a bigger model follow its rule? | Yes: Nemotron 120B, 91–97% | `with_indicators_nemotron.ipynb` |
 | 13 | Does following a rule pay? | Only if the rule is good: +6 points on made-up markets, nothing on real ones | `step13.ipynb` |
 | 14 | Does the weight edit break anything else? | Hardly. The fine-tune does: 1 in 7 of the numbers it cites is wrong | `whole_replies.ipynb` |

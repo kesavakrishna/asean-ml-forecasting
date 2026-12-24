@@ -1,9 +1,9 @@
-"""Step 14: step 11's edits write whole replies in llama.cpp, with the forced format. See PLAN_14.md.
+"""Step 14: step 11's edits write whole replies in llama.cpp, with the forced format. See plans/PLAN_14.md.
 
 Step 10's saved 2019 questions are asked again, word for word. One server holds the 8-bit model and the three
 changes as adapters, and each request says which one is on.
 
-Run from the project folder, with the server from PLAN_14.md running:
+Run from the project folder, with the server from plans/PLAN_14.md running:
     python -m llm_harness.run_whole_replies pilot   # 30 questions from 2017-2018, not scored
     python -m llm_harness.run_whole_replies         # 2019's 1,296 questions, once per version
 """

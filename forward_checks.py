@@ -4,7 +4,7 @@
                                      # (step 19's notebook counts 6 markets for TimesFM alone, not 7: it compared rounded scores)
     python forward_checks.py         # late 2027, with DATA_DIR=Dataset/forward (see the README)
 
-What counts as a pass was fixed from 21 to 23 Dec 2026, in PLAN_trading.md, PLAN_ready_made.md and PLAN_headlines.md.
+What counts as a pass was fixed from 21 to 23 Dec 2026, in plans/PLAN_trading.md, plans/PLAN_ready_made.md and plans/PLAN_headlines.md.
 """
 import sys
 
@@ -12,8 +12,7 @@ import pandas as pd
 from sklearn.linear_model import LinearRegression
 
 from classifiers import CLASSIFIERS, fit_classifier
-from data import DATA_DIR, MARKETS, NEW_MARKETS, load_all, load_market, load_us
-from etf_data import load_etf
+from data import DATA_DIR, MARKETS, NEW_MARKETS, load_all, load_etf, load_market, load_us
 from evaluation import bootstrap_range, holm, paired_loss_test
 from features import make_har, make_last_moves, make_us_features
 from forward_test import LAST_NEW_DAY, LAST_TRAINING_DAY

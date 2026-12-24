@@ -1,4 +1,4 @@
-"""Step 19: ready-made forecasting models predict tomorrow's range without training on our data. See PLAN_ready_made.md.
+"""Step 19: ready-made forecasting models predict tomorrow's range without training on our data. See plans/PLAN_ready_made.md.
 
 Runs in its own environment (see README.md):
     venv_chronos/Scripts/python ready_made.py check       # both models on made-up numbers
@@ -8,17 +8,16 @@ Runs in its own environment (see README.md):
 In late 2027, with DATA_DIR=Dataset/forward, the last two predict only the new days.
 """
 import sys
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import torch
 
-from data import DATA_DIR, MARKETS, NEW_MARKETS, load_all
+from data import DATA_DIR, MARKETS, NEW_MARKETS, RESULTS, load_all
 from features import past_ranges
 
-FOLDER = Path("results") / "ready_made"  # not in git
-DAYS_SHOWN = 512                          # about two years of daily ranges
+FOLDER = RESULTS / "ready_made"
+DAYS_SHOWN = 512  # about two years of daily ranges
 BATCH = 64
 # The exact versions of the weights, so the 2027 check uses the same models.
 CHRONOS = ("amazon/chronos-2", "95a9710e2596")

@@ -27,6 +27,7 @@ import numpy as np
 import pandas as pd
 
 from data import MARKETS, load_market
+from evaluation import mcnemar
 from llm_harness import checks, explained, fake_markets, rules
 from llm_harness.client import LOCAL_URL, SAVED, Saved
 from llm_harness.questions import days_before
@@ -164,6 +165,52 @@ def run(dataset, kind, months, extra=None, suffix="", model=MODEL, url=LOCAL_URL
         right = np.mean([r["answer"] == ("up" if r["up"] else "down") for r in results])
         print(f"{name} {month}: {len(results)} answers, {100 * right:.0f}% right", flush=True)
     return state
+
+
+# ---------- scoring, shared by the notebooks of steps 10, 12 and 13 ----------
+
+def answers(dataset, kind, suffix=""):
+    """One saved run: a row per answer, with its month number (1 = the first month)."""
+    months = json.loads((SAVED / f"feedback_{dataset}_{kind}{suffix}_state.json").read_text(encoding="utf-8"))["months"]
+    frame = pd.DataFrame([dict(r, month=n + 1) for n, month in enumerate(months) for r in month["results"]])
+    frame["right"] = (frame["answer"] == "up") == frame["up"]
+    assert len(frame) == 1296 and frame["month"].max() == 36 and not frame.duplicated(["market", "day"]).any()
+    return frame.set_index(["market", "day"])
+
+
+def compare(a, b):
+    """a against b on the same days (McNemar)."""
+    both = a[["right"]].join(b[["right"]].add_suffix(" other"), how="inner")
+    only_a, only_b, p = mcnemar(pd.Series(True, index=both.index), both["right"], both["right other"])
+    return {"days": len(both), "accuracy %": 100 * both["right"].mean(), "other %": 100 * both["right other"].mean(),
+            "difference, points": 100 * (both["right"].mean() - both["right other"].mean()), "p": p}
+
+
+def late_answers(a, dataset):
+    """Months 25-36 only, and the 20 days each question showed."""
+    markets = load(dataset)
+    late = a[a["month"] > 24].reset_index()
+    return late, [days_before(markets[m], pd.Timestamp(d)) for m, d in zip(late["market"], late["day"])]
+
+
+def late_check(a, dataset):
+    """Months 25-36: how often the answer agrees with its named rule. "none of these" is left out."""
+    late, tables = late_answers(a, dataset)
+    late["rule's answer"] = [rules.implied_answer(t, rule) for t, rule in zip(tables, late["rule"])]
+    named = late.dropna(subset=["rule's answer"])
+    truth = named["up"].map({True: "up", False: "down"})
+    return {"answers": len(named), "said up %": 100 * (named["answer"] == "up").mean(),
+            "used 'reverse the 1-day move' %": 100 * (named["rule"] == "reverse the 1-day move").mean(),
+            "answer agrees with its own rule %": 100 * (named["answer"] == named["rule's answer"]).mean(),
+            "accuracy %": 100 * named["right"].mean(),
+            "accuracy if it had obeyed its rule %": 100 * (named["rule's answer"] == truth).mean()}
+
+
+def copies(a, dataset):
+    """Months 25-36: how often the answer is just the direction of each move."""
+    late, tables = late_answers(a, dataset)
+    return {f"answer = direction of the {w} %": 100 * pd.Series([rules.implied_answer(t, f"follow the {w}") for t in tables]).eq(late["answer"]).mean()
+            for w in rules.WINDOWS}
 
 
 if __name__ == "__main__":

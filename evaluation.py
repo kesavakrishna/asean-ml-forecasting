@@ -121,3 +121,9 @@ def bootstrap_range(daily, statistic, n=2000, seed=0):
         drawn = rng.integers(len(rows_by_week), size=len(rows_by_week))
         results.append(statistic(daily.iloc[np.concatenate([rows_by_week[week] for week in drawn])]))
     return np.percentile(results, [2.5, 97.5])
+
+
+def with_range(daily, statistic):
+    """The number itself and its 95% range."""
+    low, high = bootstrap_range(daily, statistic)
+    return {"value": statistic(daily), "low": low, "high": high}

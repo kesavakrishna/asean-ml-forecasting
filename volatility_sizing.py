@@ -1,4 +1,4 @@
-"""Step 16: hold less of the index before big days. See PLAN_trading.md."""
+"""Step 16: hold less of the index before big days. See plans/PLAN_trading.md."""
 import numpy as np
 import pandas as pd
 from sklearn.linear_model import LinearRegression

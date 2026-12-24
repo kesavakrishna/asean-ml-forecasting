@@ -1,4 +1,4 @@
-"""Step 21: do the night's headlines help? See PLAN_headlines.md. Run `python headlines.py` for the self-check on made-up headlines."""
+"""Step 21: do the night's headlines help? See plans/PLAN_headlines.md. Run `python headlines.py` for the self-check on made-up headlines."""
 import numpy as np
 import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
