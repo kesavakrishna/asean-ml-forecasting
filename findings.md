@@ -23,6 +23,7 @@ The full results behind the [README](README.md), in the order the work was done.
 - [Step 17 findings: the US move with tradeable prices (added after looking)](#step-17-findings-the-us-move-with-tradeable-prices-added-after-looking)
 - [Step 19 findings: ready-made forecasting models (added after looking)](#step-19-findings-ready-made-forecasting-models-added-after-looking)
 - [Step 20 findings: counting the news (added after looking)](#step-20-findings-counting-the-news-added-after-looking)
+- [Step 21 findings: real financial headlines (added after looking)](#step-21-findings-real-financial-headlines-added-after-looking)
 
 ## Data notes
 
@@ -928,6 +929,70 @@ Full tables are in `ready_made.ipynb`.
 
 **Added after looking:** is it a bug? No sign of one. On the same day, the tone of money news and the market's move go together in all 10 markets, but only weakly: an average correlation of 0.06, and 0.12 at most (Japan). That is under 1.5% of what moves the market, even with hindsight. GDELT's event files are mostly politics, crime and diplomacy, and money news is only 3 to 15 articles a day in the smaller markets.
 
-**So:** the idea hasn't had a fair test yet. That needs financial headlines with exact times.
+**So:** the idea hasn't had a fair test yet. That needs financial headlines with exact times. Step 21 has them.
 
 Full tables are in `news.ipynb`.
+
+## Step 21 findings: real financial headlines (added after looking)
+
+**The question:** step 20's news data was too poor to settle whether news helps. This is real data: 2 million financial headlines, Jan 2017 to 10 Apr 2026, each with the second it was collected ([INFINI-NEWS](https://huggingface.co/datasets/ruggsea/infini-news-corpus)). Do the night's headlines say anything about the next day, beyond the US move? The plan was committed first ([PLAN_headlines.md](PLAN_headlines.md)).
+
+**No AI model reads them,** because it might remember what happened. A straight line on word counts learns which words go with up days and which with down days, always from earlier years. For India it learned "sensex crashes", "tanks" and "selloff" against "zooms", "rallies" and "bullish".
+
+**Stage 1: can the headlines be read? Yes.** This is the correlation between the day's real move and a guess from that same day's headlines, in 2022. Step 20's best was 0.12. With the moves shuffled, no market passes (−0.25 to 0.12).
+
+| India | Taiwan | Hong Kong | Japan | Korea | Indonesia | Malaysia | Thailand | Singapore | Philippines |
+|---|---|---|---|---|---|---|---|---|---|
+| **0.90** | **0.90** | **0.85** | **0.83** | **0.82** | **0.62** | 0.49, but only 7 headlines a day | 0.21 | 0.16 | −0.09 |
+
+The six in bold pass and go on.
+
+**Stage 2: do the night's headlines help?** Test years 2021 to Apr 2026, on top of the US move:
+
+| | Average gain | p after Holm | Better in |
+|---|---|---|---|
+| Size of the move (R²) | **+0.015** | **0.0002** | **6 of 6** |
+| Direction, close to close (AUC) | −0.005 | 1.0 | 3 of 6 |
+| Direction, open to close (AUC) | +0.010 | 1.0 | 1 of 6 |
+
+| Expectation from the plan | What happened |
+|---|---|
+| India, Japan, Korea, Taiwan and Hong Kong pass stage 1 | **Yes,** and Indonesia too |
+| Planted leak, close to close: AUC up by at least 0.05 | **Yes:** up by 0.27. So this data can show an effect if there is one |
+| Night news, close to close: AUC up by 0 to 0.01 | **No.** Down 0.005 |
+| Night news, open to close: AUC within 0.01, not significant | **Yes.** Up 0.0096, and the forecasts got slightly worse |
+| Night news, size: R² up by 0 to 0.01 | **More:** up 0.015, better in all six markets |
+
+**By the plan's rules, the news helps with the size of the next move, and not with its direction.**
+
+**But it isn't really the news (added after looking).** What do the headlines add to the size forecast?
+
+| | R² | p | Better in |
+|---|---|---|---|
+| Mood and number of headlines | +0.015 | 0.0001 | 6 of 6 |
+| Only the number of headlines | +0.001 | 0.51 | 4 of 6 |
+| Only the mood | +0.015 | < 0.0001 | 5 of 6 |
+| Both, if the model knows which way the US and this market last moved | **+0.001** | **0.65** | **4 of 6** |
+
+The headlines were saying "markets fell last night", and big moves follow falls. Two prices say the same thing. Our model only knew how *big* the US move was, not which way it went.
+
+**That gives a better HAR, without any news (added after looking).** HAR + last moves knows the size and direction of the last US move, and the market's own last move. Squared error saved against plain HAR, in 10 markets:
+
+| | 2017–2022 | 2023–2026 | Only since Nov 2025 |
+|---|---|---|---|
+| HAR + US (step 7) | **1.1%** | −0.4% | −1.1% |
+| HAR + last moves | **4.1%** | **2.2%** | 0.4% |
+| TimesFM + HAR (step 19) | **1.6%** | **1.1%** | **2.0%** |
+| TimesFM + HAR + last moves | **5.1%** | **3.4%** | **3.9%** |
+
+Bold: significantly better than HAR (p < 0.05, not adjusted for the number of tests). TimesFM came out before Nov 2025, so the last column is the fairest one for it (step 19 explains the one doubt).
+
+- **TimesFM averaged with HAR + last moves is the best volatility model in this project.** It beats HAR in all 10 markets, in every period.
+- **Alone, HAR + last moves saves almost nothing since Nov 2025,** 0.4% (p = 0.79).
+- **How much falls matter:** after a 2% US fall, the next day's range is 10–21% bigger than after a 2% US rise. For the market's own last move it's 10–36%. This is a known effect that our HAR just didn't know about.
+- **It's about the size of moves.** Step 16 showed that forecasting size well didn't make money.
+- **Both were found after looking.** They get one check on 2027's days, against plain HAR, with the rule fixed now ([PLAN_headlines.md](PLAN_headlines.md)).
+
+**So the news idea is settled, for this kind of data.** The headlines say very clearly what just happened. They don't say what happens next, beyond what prices already say. Someone reading whole articles might still find more.
+
+Full tables are in `headlines.ipynb`.

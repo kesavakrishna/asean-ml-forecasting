@@ -9,7 +9,7 @@ import pandas as pd
 from data import MARKETS, clean, load_other_moves, read_market, read_us
 from evaluation import baseline_guesses
 from features import (log_range, make_features, make_garch, make_har, make_har_with_us,
-                      make_indicators_extended, make_other_markets, make_range_sequence, make_sequence,
+                      make_indicators_extended, make_last_moves, make_other_markets, make_range_sequence, make_sequence,
                       make_sequence_with_us, make_tsfresh, make_us_features, past_ranges)
 from ready_made import DAYS_SHOWN, windows
 
@@ -147,6 +147,16 @@ def test_us_feature_ignores_us_day_t():
             assert_us_feature_ignores_us_day_t(make_us_features, asia, us_raw, pd.Timestamp(t), rng)
             assert_us_feature_ignores_us_day_t(make_sequence_with_us, asia, us_raw, pd.Timestamp(t), rng)
             assert_us_feature_ignores_us_day_t(make_har_with_us, asia, us_raw, pd.Timestamp(t), rng)
+            assert_us_feature_ignores_us_day_t(make_last_moves, asia, us_raw, pd.Timestamp(t), rng)
+
+
+def test_last_moves_ignore_day_t():
+    """The market's own last move (step 21) must end at day t-1."""
+    rng, us = np.random.default_rng(7), clean(read_us(), "US")
+    for market in MARKETS:
+        raw = read_market(market)
+        for t in rng.choice(raw.index[50:-50], size=10, replace=False):
+            assert_features_ignore_day_t(lambda r, m: make_last_moves(clean(r, m), us), raw, market, pd.Timestamp(t), rng)
 
 
 def test_catches_a_same_date_join():
@@ -281,6 +291,7 @@ if __name__ == "__main__":
     test_catches_a_same_day_leak()
     test_catches_a_same_day_range_leak()
     test_us_feature_ignores_us_day_t()
+    test_last_moves_ignore_day_t()
     test_catches_a_same_date_join()
     test_tsfresh_ignores_day_t()
     test_other_markets_ignore_day_t()

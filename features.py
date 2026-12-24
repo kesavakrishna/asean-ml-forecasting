@@ -101,6 +101,10 @@ def make_har_with_us(df, us):
     us_size = make_us_features(df, us)["us_ret"].abs().clip(lower=0.001)
     return make_har(df).assign(us_size=np.log(us_size))
 
+def make_last_moves(df, us):
+    """Which way, and how far, the US and this market last moved before day t (step 21). Big moves follow falls."""
+    return make_us_features(df, us).assign(own_ret=df["ret"].shift(1))
+
 def make_garch(df, test_year):
     """Log of GARCH(1,1)'s volatility forecast for day t, made at the end of day t-1.
 

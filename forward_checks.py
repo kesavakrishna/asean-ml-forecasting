@@ -1,9 +1,10 @@
-"""The three small checks on the new days of 2026-27: steps 16, 17 and 19. Run once, with the forward test.
+"""The four small checks on the new days of 2026-27: steps 16, 17, 19 and 21. Run once, with the forward test.
 
     python forward_checks.py old     # on 2017 to Oct 2026: gives the notebooks' numbers, so this is the same code
+                                     # (step 19's notebook counts 6 markets for TimesFM alone, not 7: it compared rounded scores)
     python forward_checks.py         # late 2027, with DATA_DIR=Dataset/forward (see the README)
 
-What counts as a pass was fixed on 21 and 22 Dec 2026, in PLAN_trading.md and PLAN_ready_made.md.
+What counts as a pass was fixed from 21 to 23 Dec 2026, in PLAN_trading.md, PLAN_ready_made.md and PLAN_headlines.md.
 """
 import sys
 
@@ -14,9 +15,10 @@ from classifiers import CLASSIFIERS, fit_classifier
 from data import DATA_DIR, MARKETS, NEW_MARKETS, load_all, load_market, load_us
 from etf_data import load_etf
 from evaluation import bootstrap_range, holm, paired_loss_test
-from features import make_har, make_us_features
+from features import make_har, make_last_moves, make_us_features
 from forward_test import LAST_NEW_DAY, LAST_TRAINING_DAY
 from models import walk_forward
+from news import compare, targets
 from ready_made import folder_and_first_day
 from volatility import fit_regressor, walk_forward_vol
 from volatility_sizing import daily_returns, shares, sharpe
@@ -43,22 +45,25 @@ def bounce(market, days, years):
     return len(bought), average(bought), *bootstrap_range(bought, average)
 
 
-def ready_made_models(markets, days, years):
-    """Step 19: how much of HAR's squared error each ready-made model saves, alone and averaged with HAR."""
-    errors = {}
+def volatility_models(markets, days, years):
+    """Steps 19 and 21: the squared error each model saves, compared with HAR. Holm is over each step's own models."""
+    us, errors = load_us(include_holdout=True), {}
     for market, df in markets.items():
         har = walk_forward_vol(df, fit_regressor, [LinearRegression()], make_har, test_years=years)
         d = pd.DataFrame({"HAR": har["predicted"]})
         for name in ("chronos", "timesfm"):
             d[name] = pd.read_csv(folder_and_first_day()[0] / f"{name}_{market}.csv", index_col=0, parse_dates=True)["predicted"].reindex(d.index)
             d[f"{name} + HAR"] = (d[name] + d["HAR"]) / 2
+        har_and_us, y = targets(df, us)["size"]
+        d["HAR + last moves"] = compare(har_and_us, y, make_last_moves(df, us), True, years)["with"]
+        d["timesfm + HAR + last moves"] = (d["timesfm"] + d["HAR + last moves"]) / 2
         errors[market] = d.sub(har["actual"], axis=0)[days] ** 2
         assert errors[market].notna().all().all()
     by_market = pd.DataFrame({market: e.mean() for market, e in errors.items()})
     errors = pd.concat(errors.values()).groupby(level=0).mean().sort_index()
     out = pd.DataFrame({name: {"error saved, %": 100 * (1 - errors[name].mean() / errors["HAR"].mean()),
                                "p": paired_loss_test(errors["HAR"], errors[name])} for name in errors.drop(columns="HAR")}).T
-    out["p after Holm"] = holm(out["p"])
+    out["p after Holm"] = out.groupby(out.index.str.endswith("last moves"))["p"].transform(holm)
     out["markets better"] = (by_market < by_market.loc["HAR"]).sum(axis=1)
     return out
 
@@ -78,6 +83,6 @@ if __name__ == "__main__":
     for market in ("Korea", "Japan"):
         print("  {}: {} days, {:.2f}% (range {:.2f} to {:.2f})".format(market, *bounce(market, days, years)))
     print("  It holds only if Korea's average is above 0.1% and its range is above 0\n")
-    print("Step 19, ready-made models: squared error saved, against HAR")
-    print(ready_made_models(all_markets, days, years).round(4).to_string())
-    print("  One beats HAR if it saves error with p after Holm below 0.05, and it's useful if that holds in at least 7 of 10 markets")
+    print("Steps 19 and 21, the size of the next move: squared error saved, against HAR")
+    print(volatility_models(all_markets, days, years).round(4).to_string())
+    print("  A model holds only if p after Holm is below 0.05 and it's better in at least 7 of 10 markets")

@@ -87,11 +87,15 @@ One more test is still to come, and it can't be rushed. I froze all 420 models o
 
 **Is the US move useful at prices you can really trade? Mostly no.** An index's opening number is partly built from old prices, so I repeated the test on local ETFs, which are funds you can buy at the open. Taiwan had looked 7 points better than the fair bar after the open. On its ETF, that was gone. Korea's ETF did show a small bounce after bad US nights, about 0.16% per trade before costs. I wasn't looking for it, and it's the best of seven markets, so it gets one check on 2027's days before I believe it.
 
-## Two newer ideas: ready-made forecasters, and the news
+## Newer ideas: ready-made forecasters, and the news
 
 **Can a ready-made model beat three numbers? By a little.** Amazon and Google have released models trained on huge numbers of time series, which forecast new ones without any training. I gave Chronos-2 and TimesFM the past daily ranges and nothing else. Alone, neither clearly beat HAR. Averaging TimesFM with HAR cut the error by 1.4% over ten years, and by 2.0% on the year after its release (p = 0.003). It's a small gain, and it's only about the size of moves, which didn't make money above.
 
 **Does counting the news help? Not this news.** I counted each country's news stories and their tone every day, from a free database called GDELT. It added nothing. But I had also planted a cheat, giving the model the *same day's* news, and that added nothing either. So the test says more about the data than about news: GDELT is mostly politics and crime. A fair test needs financial headlines with exact times.
+
+**Do real headlines help? Not the way I'd hoped.** I found a free collection of news and took 2 million financial headlines from it, each with the second it was collected. A simple program learned which words go with up days and which with down days, such as "zooms" and "tanks". It reads a day's headlines very well: for India in 2022, its guesses and the real moves had a correlation of 0.90. But the *night's* headlines said nothing about which way the next day would go. They did seem to say how *big* the next move would be, in all six markets I could test. So I asked why. They were only saying "markets fell last night", and big moves follow falls. Prices already say that.
+
+**What the news did show me was a hole in my own model.** HAR knew how big a market's last moves were, but not which way they went, or what the US had just done. Telling it cut the error by 4.1% in 2017–2022 and by 2.2% in 2023–2026. Averaged with TimesFM, it's the best model I have for the size of moves, and it beats HAR in all ten markets. In the latest year the new inputs saved almost nothing on their own, and I found all this after looking. So it waits for 2027's days too.
 
 ## A side experiment: asking a language model
 
@@ -136,6 +140,7 @@ None of them added market skill: on real data it stayed at 49–51%. Teaching a 
 - **Fear the small mistakes, not the big ones.** Nobody believes 90%. A believable 54% from tuning on the test year is the one that gets published.
 - **Check the data, not only the model.** Stale opening prices made fake edges in three markets, and one currency series on Yahoo was broken for six years.
 - **Compare with something that learned nothing.** An untrained network "knew" HAR's averages too.
+- **When something works, ask why.** The headlines passed my test for the size of moves. One more check showed that they only repeated what prices already said.
 - **Check what a model does, not what it says.** Gemma named the right rule in every late answer, and then often answered against it.
 
 **About honesty**

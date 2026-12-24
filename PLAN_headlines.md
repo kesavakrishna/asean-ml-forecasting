@@ -44,3 +44,14 @@ The user expects news to work. Published tests on 14 markets found that news fro
 **Main tests:** the daily loss averaged over the markets open that day, with news against without (`paired_loss_test`), Holm over the three. **News works** for a target if it is significantly better, and better in at least two thirds of the markets. If it works open to close, a money test with 0.1% cost follows.
 
 **This is the last test of the news idea,** whatever comes out.
+
+## Added after the result (23 Dec 2026): one check on 2027's days
+
+The night's headlines helped with the size of the move only by saying which way the US and the market had just moved. **HAR + last moves** knows that from prices alone: the size and direction of the last US move, and the market's own last move. It has less squared error than plain HAR, and averaging it with step 19's TimesFM is better still. This was found after looking, so both get one check on new days, 24 Oct 2026 – 26 Nov 2027, against plain HAR, with the same code (`forward_checks.py`).
+
+| | Seen so far (2017–2022, 2023–2026, only since Nov 2025) | Expected on the new days |
+|---|---|---|
+| HAR + last moves | 4.1%, 2.2% and 0.4% less error | 0 to 4% less. One year is short, so it may not be significant |
+| TimesFM averaged with HAR + last moves | 5.1%, 3.4% and 3.9% less error | 2 to 5% less, and significant |
+
+**Each holds** only if it is significantly better (p < 0.05, Holm over the two) and better in at least 7 of 10 markets.
